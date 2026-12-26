@@ -22,7 +22,11 @@ import {
   unlinkCashEntryFromCompra,
 } from '@/repositories/cashEntriesRepository';
 import { type Category, listCategories } from '@/repositories/categoriesRepository';
-import { type Establishment, listEstablishments } from '@/repositories/establishmentsRepository';
+import {
+  type Establishment,
+  getEstablishmentCategoryId,
+  listEstablishments,
+} from '@/repositories/establishmentsRepository';
 import {
   deletePurchase,
   getPurchase,
@@ -140,7 +144,12 @@ export default function EditarTransacaoScreen() {
     if (params.categoriaId !== undefined) setCategoriaId(params.categoriaId);
   }, [params.categoriaId]);
   useEffect(() => {
-    if (params.estabelecimentoId !== undefined) setEstabelecimentoId(params.estabelecimentoId);
+    if (params.estabelecimentoId === undefined) return;
+    setEstabelecimentoId(params.estabelecimentoId);
+    // Compra sem Categoria herda a Categoria padrão do novo Estabelecimento.
+    getEstablishmentCategoryId(params.estabelecimentoId).then((herdadaId) => {
+      if (herdadaId) setCategoriaId((current) => current ?? herdadaId);
+    });
   }, [params.estabelecimentoId]);
 
   const selectedCategory = categories.find((category) => category.id === categoriaId);

@@ -24,6 +24,11 @@ incluído como caminho (a imagem em si não é embutida no JSON — ver Assumpti
 uma restauração perde o cache de logo e ele é rebuscado no próximo uso online, sem quebrar nada
 offline porque o `iconeRespaldo` sempre existe).
 
+*(Atualização 2026-12-26)* `Estabelecimento.categoriaId` (FR-056) é aceito como ausente em
+backups exportados antes dele existir — o `zod` usa `.default(null)`, mesmo tratamento dado a
+`Cartão.compraNoFechamentoVaiParaProxima` (issue #16). Na restauração, `categorias` já é inserida
+antes de `estabelecimentos`, então a nova FK não muda a ordem.
+
 ## `validateBackupFile(raw: unknown): { valid: true; file: BackupFile } | { valid: false; reason: string }`
 
 Validado com um schema `zod` antes de qualquer escrita no banco: confere `schemaVersion` é um

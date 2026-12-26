@@ -22,7 +22,10 @@ import type { ForecastRow, PurchaseListRow } from '@/domain/purchasesOverview/ty
 import { purchaseSchema } from '@/domain/shared/purchaseSchema';
 import { resolvePeriod } from '@/domain/statistics/resolvePeriod';
 
-import { matchEstablishmentForDescription } from './establishmentsRepository';
+import {
+  getEstablishmentCategoryId,
+  matchEstablishmentForDescription,
+} from './establishmentsRepository';
 import {
   type DbExecutor,
   deleteEmptyUnpaidInvoices,
@@ -178,6 +181,9 @@ export async function createCardPurchase(input: CreateCardPurchaseInput): Promis
     input.estabelecimentoId ??
     (await matchEstablishmentForDescription(parsed.descricao)) ??
     undefined;
+  // Sem Categoria explícita, herda a do Estabelecimento (manual ou casado).
+  const categoriaId =
+    input.categoriaId ?? (await getEstablishmentCategoryId(estabelecimentoId)) ?? undefined;
 
   const compraId = randomUUID();
   const purchase = db.transaction((tx) => {
@@ -193,7 +199,7 @@ export async function createCardPurchase(input: CreateCardPurchaseInput): Promis
         parcelasTotal: parsed.parcelasTotal,
         parcelaAtual,
         comentario: input.comentario,
-        categoriaId: input.categoriaId,
+        categoriaId,
         estabelecimentoId,
         estabelecimentoManual: input.estabelecimentoId !== undefined,
         origem,
@@ -262,6 +268,9 @@ export async function createPixPurchase(input: CreatePixPurchaseInput): Promise<
     input.estabelecimentoId ??
     (await matchEstablishmentForDescription(parsed.descricao)) ??
     undefined;
+  // Sem Categoria explícita, herda a do Estabelecimento (manual ou casado).
+  const categoriaId =
+    input.categoriaId ?? (await getEstablishmentCategoryId(estabelecimentoId)) ?? undefined;
 
   const compraId = randomUUID();
   const purchase = db.transaction((tx) => {
@@ -277,7 +286,7 @@ export async function createPixPurchase(input: CreatePixPurchaseInput): Promise<
         parcelasTotal: 1,
         parcelaAtual: 1,
         comentario: input.comentario,
-        categoriaId: input.categoriaId,
+        categoriaId,
         estabelecimentoId,
         estabelecimentoManual: input.estabelecimentoId !== undefined,
         origem: input.origem ?? 'MANUAL',
@@ -484,6 +493,12 @@ export async function updatePurchase(
   const dbUpdates: UpdatePurchaseInput & { estabelecimentoManual?: boolean } = { ...updates };
   if ('estabelecimentoId' in updates) {
     dbUpdates.estabelecimentoManual = true;
+    // Trocou de Estabelecimento e a Compra segue sem Categoria: herda a dele.
+    const categoriaFinal = 'categoriaId' in updates ? updates.categoriaId : compra.categoriaId;
+    if (!categoriaFinal) {
+      const herdada = await getEstablishmentCategoryId(updates.estabelecimentoId);
+      if (herdada) dbUpdates.categoriaId = herdada;
+    }
   }
 
   const financialChanged = FINANCIAL_FIELDS.some((field) => {

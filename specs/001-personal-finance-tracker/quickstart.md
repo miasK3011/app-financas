@@ -97,9 +97,25 @@ tela Início & Estatísticas (`(tabs)/index.tsx`), vazia.
    comparação com período anterior, gasto por categoria, maiores gastos e % de assinaturas mudam
    de forma consistente entre os períodos.
 
+## Cenário 8 — Estabelecimento com categoria padrão e prévia do logotipo (User Story 10, P3)
+
+*(Atualização 2026-12-26 — FR-056, FR-057)*
+
+1. Mais → Estabelecimentos → "+" → digitar o domínio `ifood.com.br` → em ~1 s a prévia mostra o
+   logotipo e "Logotipo encontrado". Trocar por um domínio inexistente → a prévia volta ao ícone
+   de respaldo com o aviso de que nenhum logotipo foi encontrado.
+2. Com um domínio válido, escolher a categoria "Alimentação", um padrão (ex.: "IFOOD") e salvar →
+   a lista mostra "Alimentação · 1 padrão" e o logotipo.
+3. Nova Compra → descrição "IFOOD *RESTAURANTE" → tocar em "Usar" na sugestão de
+   estabelecimento → o campo Categoria já vem com "Alimentação". Repetir escolhendo outra
+   categoria antes → ela não é trocada.
+4. Com compras desse estabelecimento sem categoria já registradas, trocar a categoria padrão
+   dele → essas compras passam a exibir a nova categoria; uma compra com categoria escolhida
+   manualmente mantém a sua.
+
 ## Critério de "pronto" para este quickstart
 
-Todos os 7 cenários acima devem passar manualmente em um dispositivo Android real antes de
+Todos os 8 cenários acima devem passar manualmente em um dispositivo Android real antes de
 considerar a feature `001-personal-finance-tracker` pronta para revisão — em conjunto com a
 suíte Jest de `app/domain/**` (rodada via `npm test`) cobrindo os mesmos cálculos de forma
 automatizada e determinística.

@@ -15,6 +15,13 @@
       "when": 1790534834611,
       "tag": "0001_bumpy_metal_master",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798323526426,
+      "tag": "0002_peaceful_blade",
+      "breakpoints": true
     }
   ]
 }

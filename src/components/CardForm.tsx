@@ -132,7 +132,7 @@ export function CardForm({ initialValues, submitLabel, onSubmit }: Props) {
       </YStack>
 
       <PrimaryButton
-        onPress={handleSubmit(onSubmit)}
+        onPress={() => handleSubmit(onSubmit)()}
         disabled={isSubmitting}
         color="white"
         fontWeight="700"

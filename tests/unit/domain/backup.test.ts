@@ -55,6 +55,31 @@ describe('validateBackupFile', () => {
     }
   });
 
+  it('accepts a backup made before establishments had a category, defaulting it to null', () => {
+    const file = serializeBackup(emptySnapshot);
+    const legacy = {
+      ...JSON.parse(JSON.stringify(file)),
+      data: {
+        ...JSON.parse(JSON.stringify(file.data)),
+        estabelecimentos: [
+          {
+            id: 'est-1',
+            nomeExibicao: 'Mercado Exemplo',
+            iconeRespaldo: 'ShoppingCart',
+            dominio: null,
+            logoCachePath: null,
+            criadoEm: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    };
+    const result = validateBackupFile(legacy);
+    expect(result.valid).toBe(true);
+    if (result.valid) {
+      expect(result.file.data.estabelecimentos[0].categoriaId).toBeNull();
+    }
+  });
+
   it('accepts a backup made before the closing-day rule existed, defaulting it to true (issue #16)', () => {
     const file = serializeBackup(emptySnapshot);
     const legacy = {

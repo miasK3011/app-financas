@@ -107,7 +107,7 @@ export default function CategoriaCriarScreen() {
         </YStack>
 
         <PrimaryButton
-          onPress={onSubmit}
+          onPress={() => onSubmit()}
           disabled={isSubmitting}
           color="white"
           fontWeight="700"
