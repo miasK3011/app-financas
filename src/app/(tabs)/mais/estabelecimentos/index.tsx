@@ -45,9 +45,7 @@ export default function EstabelecimentosScreen() {
         </Text>
       </XStack>
 
-      <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING }}
-      >
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING }}>
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : establishments.length === 0 ? (
@@ -78,9 +76,14 @@ export default function EstabelecimentosScreen() {
                       {establishment.nomeExibicao}
                     </Text>
                     <Text fontSize={12} color="$textTertiary">
-                      {establishment.patternCount === 1
-                        ? '1 padrão cadastrado'
-                        : `${establishment.patternCount} padrões cadastrados`}
+                      {[
+                        establishment.categoriaNome,
+                        establishment.patternCount === 1
+                          ? '1 padrão'
+                          : `${establishment.patternCount} padrões`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </Text>
                   </YStack>
                 </XStack>

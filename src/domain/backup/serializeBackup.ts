@@ -33,6 +33,8 @@ const estabelecimentoSchema = z.object({
   iconeRespaldo: z.string(),
   dominio: z.string().nullable(),
   logoCachePath: z.string().nullable(),
+  // Ausente em backups anteriores à categoria de Estabelecimento.
+  categoriaId: z.string().nullable().default(null),
   criadoEm: z.coerce.date(),
 });
 

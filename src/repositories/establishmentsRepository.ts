@@ -1,11 +1,11 @@
-import { eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { z } from 'zod';
 
 import { BRANDFETCH_CLIENT_ID } from '@/config/brandfetch';
 import { db } from '@/db/client';
-import { compras, estabelecimentos, padroesReconhecimento } from '@/db/schema';
+import { categorias, compras, estabelecimentos, padroesReconhecimento } from '@/db/schema';
 import { matchEstablishment } from '@/domain/establishmentMatching/matchEstablishment';
 import { reevaluateUnassignedTransactions } from '@/domain/establishmentMatching/reevaluateUnassignedTransactions';
 
@@ -16,6 +16,7 @@ export const establishmentInputSchema = z.object({
   nomeExibicao: z.string().min(1),
   iconeRespaldo: z.string().min(1),
   dominio: z.string().optional(),
+  categoriaId: z.string().optional(),
 });
 
 export type EstablishmentInput = z.infer<typeof establishmentInputSchema>;
@@ -30,6 +31,7 @@ export async function createEstablishment(input: EstablishmentInput): Promise<Es
       iconeRespaldo: parsed.iconeRespaldo,
       dominio: parsed.dominio ?? null,
       logoCachePath: null,
+      categoriaId: parsed.categoriaId ?? null,
       criadoEm: new Date(),
     })
     .returning();
@@ -40,34 +42,85 @@ export type UpdateEstablishmentInput = {
   nomeExibicao?: string;
   iconeRespaldo?: string;
   dominio?: string | null;
+  categoriaId?: string | null;
 };
 
 export async function updateEstablishment(
   id: string,
   updates: UpdateEstablishmentInput,
 ): Promise<void> {
+  const previous = 'categoriaId' in updates ? await getEstablishment(id) : undefined;
   await db.update(estabelecimentos).set(updates).where(eq(estabelecimentos.id, id));
+
+  if (previous && updates.categoriaId && updates.categoriaId !== previous.categoriaId) {
+    await propagateCategoryToPurchases(id, updates.categoriaId, previous.categoriaId);
+  }
+}
+
+/**
+ * Herança de Categoria: ao definir/trocar a Categoria de um
+ * Estabelecimento, as Compras dele passam a usá-la — mas só as que não
+ * têm Categoria, ou que ainda estão com a Categoria ANTIGA do
+ * Estabelecimento (presumidamente herdada). Uma Categoria escolhida
+ * pelo usuário que difere da do Estabelecimento nunca é sobrescrita.
+ * Remover a Categoria do Estabelecimento não mexe nas Compras.
+ */
+async function propagateCategoryToPurchases(
+  establishmentId: string,
+  categoriaId: string,
+  previousCategoriaId: string | null,
+): Promise<void> {
+  const semCategoria = isNull(compras.categoriaId);
+  await db
+    .update(compras)
+    .set({ categoriaId })
+    .where(
+      and(
+        eq(compras.estabelecimentoId, establishmentId),
+        previousCategoriaId
+          ? or(semCategoria, eq(compras.categoriaId, previousCategoriaId))
+          : semCategoria,
+      ),
+    );
+}
+
+/** Categoria herdada por uma Compra nova sem Categoria própria. */
+export async function getEstablishmentCategoryId(
+  establishmentId: string | null | undefined,
+): Promise<string | null> {
+  if (!establishmentId) return null;
+  const establishment = await getEstablishment(establishmentId);
+  return establishment?.categoriaId ?? null;
 }
 
 export async function listEstablishments(): Promise<Establishment[]> {
   return db.select().from(estabelecimentos);
 }
 
-export type EstablishmentWithPatternCount = Establishment & { patternCount: number };
+export type EstablishmentWithPatternCount = Establishment & {
+  patternCount: number;
+  categoriaNome: string | null;
+};
 
-/** Para a lista de Estabelecimentos (T118) — quantidade de padrões cadastrados de cada um. */
+/**
+ * Para a lista de Estabelecimentos (T118) — quantidade de padrões
+ * cadastrados de cada um e o nome da Categoria padrão.
+ */
 export async function listEstablishmentsWithPatternCount(): Promise<
   EstablishmentWithPatternCount[]
 > {
-  const [establishmentsList, patterns] = await Promise.all([
+  const [establishmentsList, patterns, categoryList] = await Promise.all([
     listEstablishments(),
     db.select().from(padroesReconhecimento),
+    db.select({ id: categorias.id, nome: categorias.nome }).from(categorias),
   ]);
 
   return establishmentsList.map((establishment) => ({
     ...establishment,
     patternCount: patterns.filter((pattern) => pattern.estabelecimentoId === establishment.id)
       .length,
+    categoriaNome:
+      categoryList.find((category) => category.id === establishment.categoriaId)?.nome ?? null,
   }));
 }
 
@@ -140,6 +193,15 @@ async function applyPatternToUnassignedTransactions(pattern: {
       .update(compras)
       .set({ estabelecimentoId: pattern.estabelecimentoId })
       .where(inArray(compras.id, matchingIds));
+
+    // Compras recém-associadas sem Categoria herdam a do Estabelecimento.
+    const categoriaId = await getEstablishmentCategoryId(pattern.estabelecimentoId);
+    if (categoriaId) {
+      await db
+        .update(compras)
+        .set({ categoriaId })
+        .where(and(inArray(compras.id, matchingIds), isNull(compras.categoriaId)));
+    }
   }
 }
 
@@ -162,50 +224,154 @@ export async function deletePattern(id: string): Promise<void> {
 }
 
 const LOGO_FETCH_TIMEOUT_MS = 5000;
+/** A CDN busca marcas novas sob demanda: a 1ª consulta pode dar 404 e a seguinte já achar. */
+const LOGO_RETRY_DELAY_MS = 1500;
 
-const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif'];
+/** Content-types de imagem aceitos como logotipo → extensão do arquivo em cache. */
+const IMAGE_EXTENSION_BY_CONTENT_TYPE: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/svg+xml': 'svg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+/** Sem client ID não há busca de logotipo — a tela nem mostra o preview. */
+export const isLogoLookupAvailable = Boolean(BRANDFETCH_CLIENT_ID);
+
+/** `"https://www.ifood.com.br/algo"` → `"www.ifood.com.br"`; `""` se não sobrar nada. */
+export function normalizeDomain(dominio: string): string {
+  return dominio
+    .trim()
+    .replace(/^[a-z]+:\/\//i, '')
+    .split(/[/?#]/)[0]
+    .toLowerCase();
+}
+
+function logosDirectory(): Directory {
+  const dir = new Directory(Paths.cache, 'logos');
+  if (!dir.exists) dir.create({ intermediates: true });
+  return dir;
+}
+
+export type LogoLookupResult =
+  { status: 'found'; uri: string } | { status: 'notFound' } | { status: 'error' };
+
+async function requestLogo(host: string): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), LOGO_FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(`https://cdn.brandfetch.io/${host}?c=${BRANDFETCH_CLIENT_ID}`, {
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 /**
- * FR-036/Princípio I: busca best-effort do logotipo via Brandfetch CDN
- * — falha, timeout ou offline nunca bloqueiam nem lançam, apenas
- * mantêm `logoCachePath = null` (o app recai no `iconeRespaldo`).
- * Chamada de forma "fire and forget" pela tela de Estabelecimento, sem
- * travar o salvamento.
+ * FR-036/Princípio I: busca best-effort do logotipo na Brandfetch CDN e
+ * o grava num arquivo de PREVIEW (`logos/preview-*`) — usado pela tela
+ * de Estabelecimento pra mostrar o logotipo enquanto o domínio é
+ * digitado. Só vira o logotipo do Estabelecimento via
+ * `saveEstablishmentLogo`; descartar com `discardLogoPreview`.
  *
- * Sem `BRANDFETCH_CLIENT_ID` configurado, a API sempre responde com um
- * redirect (200 final) pra uma página de erro em vez de rejeitar com um
- * status HTTP de erro — `downloadFileAsync` não lança nesse caso, e sem
- * a checagem de extensão abaixo o app cacharia essa página como se
- * fosse o logotipo, quebrando o fallback pro `iconeRespaldo` de vez.
+ * A resposta só é aceita se o `content-type` for de imagem: sem
+ * `BRANDFETCH_CLIENT_ID` válido a CDN redireciona (200 final) pra uma
+ * página HTML de erro, que não pode ser cacheada como logotipo.
+ *
+ * Não usa `File.downloadFileAsync` com um diretório de destino: no
+ * Android o nome do arquivo sai de `URLUtil.guessFileName` sobre a URL
+ * (`…/ifood.com.br`), que mantém a extensão desconhecida `.br` — o
+ * arquivo ficava `ifood.com.br` e nunca passava como imagem. Aqui o
+ * nome e a extensão são definidos pelo app, a partir do content-type.
  */
-export async function fetchAndCacheLogo(establishmentId: string, dominio: string): Promise<void> {
-  if (!BRANDFETCH_CLIENT_ID) return;
+export async function downloadLogoPreview(dominio: string): Promise<LogoLookupResult> {
+  const host = normalizeDomain(dominio);
+  if (!BRANDFETCH_CLIENT_ID || !host) return { status: 'notFound' };
 
   try {
-    const destinationDir = new Directory(Paths.cache, 'logos');
-    if (!destinationDir.exists) destinationDir.create({ intermediates: true });
-
-    const download = File.downloadFileAsync(
-      `https://cdn.brandfetch.io/${dominio}?c=${BRANDFETCH_CLIENT_ID}`,
-      destinationDir,
-    );
-    const timeout = new Promise<null>((resolve) =>
-      setTimeout(() => resolve(null), LOGO_FETCH_TIMEOUT_MS),
-    );
-
-    const file = await Promise.race([download, timeout]);
-    if (!file) return;
-
-    if (!IMAGE_EXTENSIONS.includes(file.extension.toLowerCase())) {
-      file.delete();
-      return;
+    let response = await requestLogo(host);
+    if (response.status === 404) {
+      await new Promise((resolve) => setTimeout(resolve, LOGO_RETRY_DELAY_MS));
+      response = await requestLogo(host);
     }
+    if (!response.ok) return { status: response.status === 404 ? 'notFound' : 'error' };
 
-    await db
-      .update(estabelecimentos)
-      .set({ logoCachePath: file.uri })
-      .where(eq(estabelecimentos.id, establishmentId));
+    const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim();
+    const extension = IMAGE_EXTENSION_BY_CONTENT_TYPE[contentType.toLowerCase()];
+    if (!extension) return { status: 'notFound' };
+
+    const bytes = await response.arrayBuffer();
+    const file = new File(logosDirectory(), `preview-${Date.now()}.${extension}`);
+    file.create();
+    await file.write(bytes);
+    return { status: 'found', uri: file.uri };
   } catch (error) {
-    console.error('[estabelecimentos] falha ao buscar logotipo (best-effort, ignorada)', error);
+    console.warn('[estabelecimentos] falha ao buscar logotipo (best-effort, ignorada)', error);
+    return { status: 'error' };
+  }
+}
+
+/** Apaga um arquivo de preview que não foi salvo (domínio trocado, tela fechada). */
+export function discardLogoPreview(uri: string): void {
+  if (!uri.includes('/logos/preview-')) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // best-effort — é só cache
+  }
+}
+
+/**
+ * Define o logotipo do Estabelecimento a partir de um preview baixado
+ * (renomeado pra `logos/<id>-<timestamp>.<ext>` — um URI novo a cada
+ * troca evita que o cache de imagem mostre o logotipo anterior), ou
+ * remove o logotipo com `null`. Retorna o URI salvo.
+ */
+export async function saveEstablishmentLogo(
+  establishmentId: string,
+  previewUri: string | null,
+): Promise<string | null> {
+  let savedUri: string | null = null;
+  if (previewUri) {
+    const file = new File(previewUri);
+    const extension = file.extension || '.img';
+    const newName = `${establishmentId}-${Date.now()}${extension}`;
+    file.rename(newName);
+    savedUri = new File(logosDirectory(), newName).uri;
+  }
+
+  const previous = await getEstablishment(establishmentId);
+  await db
+    .update(estabelecimentos)
+    .set({ logoCachePath: savedUri })
+    .where(eq(estabelecimentos.id, establishmentId));
+
+  // Só apaga arquivos deste Estabelecimento — no formato antigo
+  // (`<dominio>.webp`), outro Estabelecimento do mesmo domínio podia
+  // estar usando o mesmo arquivo.
+  const oldUri = previous?.logoCachePath;
+  if (oldUri && oldUri !== savedUri && oldUri.includes(`/logos/${establishmentId}-`)) {
+    try {
+      const oldFile = new File(oldUri);
+      if (oldFile.exists) oldFile.delete();
+    } catch {
+      // best-effort — é só cache
+    }
+  }
+  return savedUri;
+}
+
+/**
+ * Busca e já salva o logotipo, "fire and forget" — usada quando o
+ * Estabelecimento é salvo antes de o preview terminar. Sem logotipo
+ * encontrado (ou offline), mantém o que já estava salvo.
+ */
+export async function fetchAndCacheLogo(establishmentId: string, dominio: string): Promise<void> {
+  const result = await downloadLogoPreview(dominio);
+  if (result.status === 'found') {
+    await saveEstablishmentLogo(establishmentId, result.uri);
   }
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `estabelecimentos` ADD `categoria_id` text REFERENCES categorias(id);

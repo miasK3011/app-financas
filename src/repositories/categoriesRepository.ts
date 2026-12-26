@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 
 import { db } from '@/db/client';
-import { categorias, compras } from '@/db/schema';
+import { categorias, compras, estabelecimentos } from '@/db/schema';
 
 export type Category = typeof categorias.$inferSelect;
 
@@ -16,6 +16,11 @@ export type CategoryInput = z.infer<typeof categoryInputSchema>;
 
 export async function listCategories(): Promise<Category[]> {
   return db.select().from(categorias);
+}
+
+export async function getCategory(id: string): Promise<Category | undefined> {
+  const [category] = await db.select().from(categorias).where(eq(categorias.id, id));
+  return category;
 }
 
 /** FR-028: categoria personalizada (nunca `predefinida`). */
@@ -42,5 +47,9 @@ export async function deleteCategory(id: string): Promise<void> {
   }
 
   await db.update(compras).set({ categoriaId: null }).where(eq(compras.categoriaId, id));
+  await db
+    .update(estabelecimentos)
+    .set({ categoriaId: null })
+    .where(eq(estabelecimentos.categoriaId, id));
   await db.delete(categorias).where(eq(categorias.id, id));
 }

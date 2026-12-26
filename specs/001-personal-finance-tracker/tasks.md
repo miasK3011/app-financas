@@ -644,6 +644,47 @@ Expo Go pela primeira vez) — issues no GitHub têm o diagnóstico completo de 
       explícito "Remover divisão (voltar a 100%)" que faltava em toda tela e mockup —
       [#10](https://github.com/miasK3011/app-financas/issues/10)
 
+### Ajustes de usabilidade em Estabelecimentos + SDK 58 (2026-12-26)
+
+Pedido do usuário testando no dia a dia: estabelecimentos não tinham categoria, então toda
+compra reconhecida ainda precisava ser categorizada à mão (FR-056); e o logotipo só podia ser
+conferido depois de salvar (FR-057). No caminho, achado o motivo de nenhum domínio `.br` ganhar
+logotipo (ver `research.md` → Brandfetch, Atualização 2026-12-26).
+
+- [X] T140 [US10] Adicionar `Estabelecimento.categoriaId` (FK nullable → Categoria) em
+      `src/db/schema.ts` + migration `0002_peaceful_blade.sql`; aceitar o campo ausente em
+      backups antigos (`serializeBackup.ts`, `.default(null)` + teste em
+      `tests/unit/domain/backup.test.ts`); `deleteCategory` passa a limpar a FK também em
+      Estabelecimento (FR-056, FR-037)
+- [X] T141 [US10] Herança de categoria nos repositórios (`contracts/establishment-matching.md` →
+      Herança de categoria): criação de Compra/CSV/assinatura, troca de estabelecimento em
+      `updatePurchase`, retroatribuição de `addPattern` e propagação em `updateEstablishment`
+      (sem categoria ou com a padrão anterior — nunca sobrescreve escolha do usuário) (FR-056)
+- [X] T142 [US10] UI da categoria padrão: novo `src/components/CategoryChips.tsx` (mesmo chip
+      dos filtros de Compras) em EstabelecimentoDetalhe e na criação inline de
+      `nova-compra/estabelecimento.tsx`; lista de Estabelecimentos mostra "Categoria · N padrões";
+      Nova Compra e Editar Compra pré-preenchem a categoria ao escolher/aceitar um
+      estabelecimento, se ainda não houver uma escolhida (FR-056)
+- [X] T143 [US10] Corrigir logotipo de domínios `.br` nunca carregando: trocar
+      `File.downloadFileAsync` (nome do arquivo adivinhado pelo Android a partir da URL) por
+      `fetch` com validação de `content-type` e nome/extensão definidos pelo app; normalizar o
+      domínio; repetir uma vez um 404 da CDN (FR-036). Corrige também o "Destination already
+      exists" ao salvar de novo um estabelecimento com domínio
+- [X] T144 [US10] Prévia do logotipo em EstabelecimentoDetalhe: busca com debounce de 700 ms
+      durante a digitação do domínio (`downloadLogoPreview` → arquivo `logos/preview-*`), avatar
+      + estado (buscando / encontrado / não encontrado / sem conexão); ao salvar,
+      `saveEstablishmentLogo` adota a prévia (ou remove o logotipo se o domínio foi apagado ou
+      não tem logotipo) e apaga o arquivo anterior do próprio estabelecimento; prévias não usadas
+      são descartadas; abrir um estabelecimento com domínio e sem logotipo busca de novo (FR-057)
+- [X] T145 Atualizar Expo SDK 57 → 58 (Expo Go do aparelho já estava no SDK 58): `react-native`
+      0.86 → 0.88, `react` 19.3, `react-native-gesture-handler` 2 → 3, demais pacotes via
+      `expo install --check`; `package-lock.json` regenerado (o antigo travava num conflito de
+      peer deps do `expo-symbols`). O RN 0.88 mudou o tipo do evento de `onPress`, incompatível
+      com o `handleSubmit` do react-hook-form — 4 formulários passam a usar
+      `onPress={() => onSubmit()}`. `expo-doctor` 20/20
+- [X] T146 Validação on-device (Expo Go, SDK 58) feita pelo usuário em 2026-12-26: tudo o que
+      foi testado funcionou corretamente (roteiro em `quickstart.md` → Cenário 8)
+
 ---
 
 ## Dependencies & Execution Order

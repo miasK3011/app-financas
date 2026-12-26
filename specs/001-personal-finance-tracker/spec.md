@@ -286,6 +286,18 @@ de internet disponível.
    anteriormente cujo texto corresponda a esse novo padrão, e que ainda não tinham um
    estabelecimento atribuído manualmente, passam a ser associadas automaticamente a esse
    estabelecimento.
+7. *(Atualização 2026-12-26)* **Given** um estabelecimento "iFood" com a categoria padrão
+   "Alimentação", **When** uma transação é registrada, importada ou reconhecida como "iFood" sem
+   que o usuário tenha escolhido uma categoria, **Then** ela é salva com a categoria
+   "Alimentação" — e, se o usuário escolher outra categoria, a escolha dele prevalece (FR-056).
+8. *(Atualização 2026-12-26)* **Given** um estabelecimento com transações já registradas sem
+   categoria, **When** o usuário define (ou troca) a categoria padrão desse estabelecimento,
+   **Then** essas transações passam a usá-la, sem alterar as que têm outra categoria escolhida
+   pelo usuário (FR-056).
+9. *(Atualização 2026-12-26)* **Given** a tela de criação/edição de um estabelecimento com
+   conexão disponível, **When** o usuário digita o domínio (ex.: "ifood.com.br"), **Then** o app
+   busca o logotipo automaticamente e mostra uma prévia do avatar — o logotipo encontrado, ou o
+   ícone de respaldo com o aviso de que nenhum logotipo foi encontrado — antes de salvar (FR-057).
 
 ---
 
@@ -416,6 +428,12 @@ compra e conferindo que a responsabilidade é recalculada automaticamente.
 - Ausência de conexão com a internet ao tentar obter o logotipo de um estabelecimento: o cadastro
   do estabelecimento e a exibição de suas transações continuam funcionando normalmente, usando o
   ícone de respaldo, sem travar nem atrasar a tela.
+- *(Atualização 2026-12-26)* Transação de um estabelecimento com categoria padrão, mas com outra
+  categoria escolhida pelo usuário: a categoria escolhida nunca é sobrescrita pela herança — nem
+  na criação, nem quando a categoria padrão do estabelecimento é definida ou trocada depois.
+- *(Atualização 2026-12-26)* Domínio de estabelecimento sem logotipo na fonte de logotipos (ou
+  digitado errado): a prévia mostra o ícone de respaldo e avisa que nenhum logotipo foi
+  encontrado; ao salvar, um logotipo antigo de outro domínio é removido.
 - Dois estabelecimentos diferentes com padrões que coincidem com o texto de uma mesma transação:
   o sistema aplica um critério determinístico de desempate (ver Assumptions) em vez de associar
   arbitrariamente ou deixar ambíguo.
@@ -550,7 +568,8 @@ compra e conferindo que a responsabilidade é recalculada automaticamente.
   informado, armazenando o resultado localmente para uso futuro offline; essa busca NÃO DEVE
   bloquear, atrasar perceptivelmente, ou ser pré-requisito para nenhuma outra funcionalidade do
   app, e sua ausência ou falha DEVE sempre resultar no uso do ícone de respaldo escolhido
-  manualmente pelo usuário.
+  manualmente pelo usuário. *(Atualização 2026-12-26: a busca passa a acontecer já durante a
+  digitação do domínio, com prévia na tela — ver FR-057.)*
 - **FR-037**: O sistema DEVE permitir excluir uma categoria personalizada; transações que a
   utilizavam DEVEM passar a exibir o ícone padrão genérico ("Outros"), sem perda de nenhum outro
   dado da transação.
@@ -610,6 +629,19 @@ compra e conferindo que a responsabilidade é recalculada automaticamente.
 - **FR-055**: Quando uma compra parcelada tiver um valor de responsabilidade diferente do total,
   o sistema DEVE aplicar a mesma proporção (responsabilidade ÷ total) a cada parcela
   individualmente, refletindo-a na fatura correspondente a cada parcela.
+- **FR-056** *(Atualização 2026-12-26)*: O sistema DEVE permitir definir, opcionalmente, uma
+  categoria padrão para cada estabelecimento — tanto na tela dedicada quanto na criação inline a
+  partir de uma transação (FR-032). Toda transação associada a um estabelecimento com categoria
+  padrão (manualmente, por reconhecimento automático — FR-033/FR-035 — ou por importação) e sem
+  categoria escolhida pelo usuário DEVE herdar essa categoria. Ao definir ou trocar a categoria
+  padrão de um estabelecimento, o sistema DEVE aplicá-la às transações dele sem categoria ou com
+  a categoria padrão anterior; uma categoria escolhida pelo usuário que difere da padrão NUNCA
+  DEVE ser sobrescrita. Remover a categoria padrão não altera as transações.
+- **FR-057** *(Atualização 2026-12-26)*: Na criação/edição de um estabelecimento, o sistema DEVE
+  buscar o logotipo automaticamente enquanto o domínio é digitado (após uma breve pausa na
+  digitação) e exibir uma prévia do avatar resultante — logotipo encontrado, ícone de respaldo
+  quando não há logotipo, ou aviso de falha de conexão —, salvando ao confirmar exatamente o que
+  a prévia mostra. A busca segue as mesmas garantias da FR-036 (best-effort, nunca bloqueante).
 
 ### Key Entities *(include if feature involves data)*
 
@@ -652,8 +684,8 @@ compra e conferindo que a responsabilidade é recalculada automaticamente.
   A categoria genérica "Outros" sempre existe e serve de ícone final de fallback.
 - **Estabelecimento**: representa um comerciante conhecido pelo usuário — nome de exibição, ícone
   de respaldo (obrigatório), domínio do site (opcional, usado para busca de logotipo), logotipo em
-  cache (opcional, obtido quando há internet disponível) e uma ou mais Padrões de Reconhecimento
-  associados.
+  cache (opcional, obtido quando há internet disponível), categoria padrão (opcional, herdada
+  pelas transações sem categoria — FR-056) e uma ou mais Padrões de Reconhecimento associados.
 - **Padrão de Reconhecimento**: representa um texto (slug) associado a um Estabelecimento, usado
   para reconhecer automaticamente transações cuja descrição o contenha (ex.: "UBER" associado ao
   Estabelecimento "Uber").

@@ -21,8 +21,10 @@ import { requiresMotivoResponsavelFields } from '@/domain/expenseSplitting/requi
 import { useBestCard } from '@/hooks/useBestCard';
 import { useCards } from '@/hooks/useCards';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
+import { getCategory } from '@/repositories/categoriesRepository';
 import {
   getEstablishment,
+  getEstablishmentCategoryId,
   matchEstablishmentForDescription,
 } from '@/repositories/establishmentsRepository';
 import { createCardPurchase, createPixPurchase } from '@/repositories/purchasesRepository';
@@ -128,11 +130,26 @@ export default function NovaCompraScreen() {
     }
   }, [params.categoriaId, params.categoriaNome, params.categoriaIcone]);
 
+  // Ao escolher um Estabelecimento com Categoria padrão, a Compra herda
+  // essa Categoria — só se o usuário ainda não escolheu uma (nunca
+  // sobrescreve uma escolha feita no picker).
+  const inheritEstablishmentCategory = async (establishmentId: string) => {
+    if (categoriaId) return;
+    const herdadaId = await getEstablishmentCategoryId(establishmentId);
+    const category = herdadaId ? await getCategory(herdadaId) : undefined;
+    if (!category) return;
+    setCategoriaId(category.id);
+    setCategoriaNome(category.nome);
+    setCategoriaIcone(category.icone);
+  };
+
   useEffect(() => {
     if (params.estabelecimentoId) {
       setEstabelecimentoId(params.estabelecimentoId);
       setEstabelecimentoNome(params.estabelecimentoNome);
+      inheritEstablishmentCategory(params.estabelecimentoId);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.estabelecimentoId, params.estabelecimentoNome]);
 
   const formaPagamento = watch('formaPagamento');
@@ -541,6 +558,7 @@ export default function NovaCompraScreen() {
                   setEstabelecimentoId(estabelecimentoSugerido.id);
                   setEstabelecimentoNome(estabelecimentoSugerido.nome);
                   setEstabelecimentoSugerido(null);
+                  inheritEstablishmentCategory(estabelecimentoSugerido.id);
                 }}
                 size="$2"
                 backgroundColor="$primary"

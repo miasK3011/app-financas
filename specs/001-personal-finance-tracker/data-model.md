@@ -233,7 +233,8 @@ Lazer, **Outros** (esta última nunca excluível — fallback final, FR-030/FR-0
 
 Exclusão de categoria personalizada (FR-037): `DELETE` da linha + `UPDATE` em lote de toda Compra
 com aquele `categoriaId` para `NULL` (o fallback "Outros" já é automático via FR-030, não precisa
-reatribuir explicitamente).
+reatribuir explicitamente). *(Atualização 2026-12-26)* O mesmo `UPDATE` para `NULL` é feito em
+`Estabelecimento.categoriaId` (FK — FR-056).
 
 ## Estabelecimento
 
@@ -243,8 +244,21 @@ reatribuir explicitamente).
 | `nomeExibicao` | text NOT NULL | |
 | `iconeRespaldo` | text NOT NULL | nome do ícone lucide (obrigatório no cadastro) |
 | `dominio` | text nullable | usado para busca de logotipo |
-| `logoCachePath` | text nullable | caminho local do logotipo baixado (`expo-file-system`); `NULL` até a primeira busca bem-sucedida |
+| `logoCachePath` | text nullable | caminho local do logotipo baixado (`expo-file-system`); `NULL` até a primeira busca bem-sucedida. *(Atualização 2026-12-26)* arquivo `cache/logos/<id>-<timestamp>.<ext>` — `NULL` também quando o domínio é removido ou não tem logotipo (FR-057) |
+| `categoriaId` | text FK nullable → Categoria | *(Atualização 2026-12-26, migration `0002`)* categoria padrão herdada pelas Compras sem categoria (FR-056) |
 | `criadoEm` | integer NOT NULL | usado como desempate de prioridade de matching (Assumption) |
+
+*(Atualização 2026-12-26)* Herança de categoria (FR-056) — `Compra.categoriaId` continua sendo a
+única fonte de verdade da categoria de uma Compra (a herança é **cópia**, não resolução dinâmica):
+
+- Criação de Compra (manual, Pix, CSV, assinatura) sem `categoriaId` informado → recebe
+  `Estabelecimento.categoriaId` do estabelecimento informado ou casado pelo matching.
+- Edição de Compra que troca o Estabelecimento e segue sem categoria → recebe a do novo.
+- Padrão novo que associa Compras (FR-035) → as recém-associadas sem categoria recebem a dele.
+- `Estabelecimento.categoriaId` definido/trocado de `A` para `B` → `UPDATE` das Compras do
+  estabelecimento com `categoriaId IS NULL OR categoriaId = A` para `B` (as com `A` são
+  presumidas herdadas; qualquer outra categoria foi escolha do usuário e não muda). Remover a
+  categoria padrão não altera Compras.
 
 ## Padrão de Reconhecimento
 
@@ -274,6 +288,7 @@ Cartão 1──N Fatura 1──N Parcela N──1 Compra 1──N Parcela  (Comp
 Cartão 1──N Compra (CARTAO)            Compra N──N Tag (via CompraTag)
 Cartão 1──N Assinatura (CARTAO)        Assinatura 1──N Compra (origem=ASSINATURA)
 Compra N──1 Categoria                  Compra N──1 Estabelecimento 1──N PadraoReconhecimento
+Estabelecimento N──1 Categoria (categoria padrão, opcional — FR-056)
 Compra 1──N EntradaAvulsa (vínculo de reembolso)
 Reserva 1──N LancamentoReserva
 LoteImportacao 1──N Compra (origem=CSV_IMPORT)

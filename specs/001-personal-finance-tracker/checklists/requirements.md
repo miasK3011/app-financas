@@ -88,3 +88,12 @@
   T130/T134 (fidelidade visual) foram auditados estaticamente contra o código; T131 (Constitution
   Check) confirmado: única chamada de rede é a busca best-effort de logotipo via Brandfetch,
   non-blocking com timeout.
+- 2026-12-26: ajuste de usabilidade em User Story 10, pedido pelo usuário a partir do uso real —
+  adicionadas FR-056 (categoria padrão do estabelecimento, herdada pelas transações sem categoria,
+  sem nunca sobrescrever uma escolha do usuário) e FR-057 (prévia do logotipo durante a digitação
+  do domínio), cenários de aceite 7–9 de US10, dois Edge Cases e o campo novo na entidade
+  Estabelecimento. A regra de herança (cópia em `Compra.categoriaId`, propagação para "sem
+  categoria ou com a padrão anterior") foi decidida na implementação e registrada em
+  `data-model.md`. Corrigido no caminho o logotipo de domínios `.br` (`research.md`) e atualizado
+  o Expo SDK 57 → 58 (T145). Testado pelo usuário no aparelho, sem problemas no que foi verificado (T146). Checklist revalidado —
+  todos os itens continuam passando, nenhum `[NEEDS CLARIFICATION]` restante.

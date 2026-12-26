@@ -46,6 +46,10 @@ export const estabelecimentos = sqliteTable('estabelecimentos', {
   iconeRespaldo: text('icone_respaldo').notNull(),
   dominio: text('dominio'),
   logoCachePath: text('logo_cache_path'),
+  // Categoria padrão: Compras associadas a este Estabelecimento (manual,
+  // por padrão de reconhecimento ou importação CSV) herdam esta Categoria
+  // quando não têm uma própria — ver establishmentsRepository.
+  categoriaId: text('categoria_id').references(() => categorias.id),
   criadoEm: integer('criado_em', { mode: 'timestamp_ms' }).notNull(),
 });
 

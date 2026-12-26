@@ -106,6 +106,21 @@ Todas as incertezas técnicas levantadas pelo Technical Context e pela seção A
   `BRANDFETCH_CLIENT_ID` em `src/config/brandfetch.ts` fica `null` até o usuário se cadastrar
   gratuitamente em developers.brandfetch.com e preencher o valor; com `null`, a busca nem é
   disparada (best-effort, sem tentativa fadada a falhar).
+- **Atualização (2026-12-26)**: (1) a checagem "resposta não-imagem pela extensão do arquivo"
+  foi substituída pela checagem do `content-type` da resposta. `File.downloadFileAsync` com um
+  diretório de destino deixa o Android nomear o arquivo via `URLUtil.guessFileName` a partir da
+  URL — cujo último segmento é o próprio domínio: `netflix.com` vira `netflix.webp` (o Android
+  conhece `.com` e a troca pela extensão do content-type), mas `ifood.com.br` mantinha a extensão
+  desconhecida `.br` e era descartado como "não-imagem" — **nenhum domínio `.br` ganhava
+  logotipo**. A busca agora usa `fetch` + `arrayBuffer`, aceita só `image/*` conhecidos e grava o
+  arquivo com nome/extensão definidos pelo app. (2) A busca passou a ser feita durante a digitação
+  do domínio, gravando um arquivo de prévia (`logos/preview-*`) que vira o logotipo do
+  Estabelecimento ao salvar (`saveEstablishmentLogo`, renomeado para `logos/<id>-<timestamp>`) —
+  FR-057. (3) A CDN busca marcas novas sob demanda e pode responder 404 na primeira consulta e
+  200 segundos depois: um 404 é tentado de novo uma vez após 1,5 s. (4) O domínio é normalizado
+  antes da busca (sem esquema, caminho ou maiúsculas). Pedidos sem User-Agent de app/navegador
+  são redirecionados pela CDN para a página de regras de *hotlinking* — irrelevante no app (o
+  `fetch` do RN envia o do OkHttp), mas importante ao testar com `curl`.
 - **Rationale**: O client ID é um identificador público (não um segredo de backend a gerenciar em
   servidor), então continua sem exigir backend próprio, respeitando o Princípio I (rede só para
   enriquecimento, nunca bloqueante) e o Princípio V (sem infraestrutura extra). O resultado cacheado

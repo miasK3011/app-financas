@@ -7,11 +7,13 @@ import { ActivityIndicator } from 'react-native';
 import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { AppInput } from '@/components/AppInput';
+import { CategoryChips } from '@/components/CategoryChips';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { TransactionAvatar } from '@/components/TransactionAvatar';
 import { CATEGORY_ICON_OPTIONS, getIconColors } from '@/domain/shared/categoryIcons';
 import { suggestInitialPattern } from '@/domain/establishmentMatching/suggestInitialPattern';
+import { type Category, listCategories } from '@/repositories/categoriesRepository';
 import {
   addPattern,
   createEstablishment,
@@ -44,6 +46,8 @@ export default function NovaCompraEstabelecimentoScreen() {
   const [nome, setNome] = useState('');
   const [iconeRespaldo, setIconeRespaldo] = useState<string>(CATEGORY_ICON_OPTIONS[0]);
   const [patternText, setPatternText] = useState('');
+  const [categoriaId, setCategoriaId] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   useEffect(() => {
     listEstablishments().then((rows) => {
@@ -51,6 +55,10 @@ export default function NovaCompraEstabelecimentoScreen() {
       setLoading(false);
     });
   }, []);
+
+  useEffect(() => {
+    if (creating) listCategories().then(setCategories);
+  }, [creating]);
 
   useEffect(() => {
     if (creating && descricao) {
@@ -81,6 +89,7 @@ export default function NovaCompraEstabelecimentoScreen() {
     const establishment = await createEstablishment({
       nomeExibicao: nome.trim(),
       iconeRespaldo,
+      categoriaId: categoriaId ?? undefined,
     });
     if (patternText.trim()) {
       await addPattern(establishment.id, patternText.trim());
@@ -138,6 +147,16 @@ export default function NovaCompraEstabelecimentoScreen() {
                 );
               })}
             </XStack>
+          </YStack>
+
+          <YStack gap="$2">
+            <Text fontSize={13} color="$textSecondary">
+              Categoria
+            </Text>
+            <CategoryChips categories={categories} value={categoriaId} onChange={setCategoriaId} />
+            <Text fontSize={12} color="$textTertiary">
+              Compras deste estabelecimento herdam esta categoria.
+            </Text>
           </YStack>
 
           <YStack gap="$2">
