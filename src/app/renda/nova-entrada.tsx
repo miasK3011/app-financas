@@ -57,7 +57,7 @@ export default function NovaEntradaAvulsaScreen() {
           </Text>
         </XStack>
         <Button
-          onPress={onSubmit}
+          onPress={() => onSubmit()}
           disabled={isSubmitting}
           chromeless
           color="$primary"

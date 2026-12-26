@@ -221,7 +221,7 @@ export default function NovaCompraScreen() {
           </Text>
         </XStack>
         <Button
-          onPress={onSubmit}
+          onPress={() => onSubmit()}
           disabled={isSubmitting}
           chromeless
           color="$primary"
