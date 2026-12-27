@@ -4,8 +4,8 @@
 
 ```bash
 npx jest --testPathIgnorePatterns '/.claude/' '/node_modules/'
-npx tsc --noEmit && npx tsc --noEmit -p server
-npx eslint src tests server/src
+npx tsc --noEmit
+npx eslint src tests server
 ```
 
 ## Servidor e sonda (etapa 1)
@@ -15,7 +15,7 @@ com verificação em duas etapas. **Nunca colar credenciais em conversa, issue o
 
 | # | Passos | Esperado |
 |---|---|---|
-| 1 | Preencher `server/.dev.vars` e rodar `npm run probe` | Relatório sem nenhum valor, nome, data ou id |
+| 1 | Preencher `server/.dev.vars` e rodar `npm run probe -- CODIGO_DO_BANCO` | Relatório sem nenhum valor, nome, data ou id |
 | 2 | Publicar e chamar `/v1/status` sem chave | `401`, sem consulta à Pluggy |
 | 3 | Chamar com a chave certa | `{ "versao": 1 }` |
 | 4 | Conferir os logs na Cloudflare | Nenhuma chamada registrada |

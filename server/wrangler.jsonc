@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "trocadin-servidor-pessoal",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Desligado de propósito (FR-039): o padrão registra endereço e cabeçalhos
+  // de cada chamada.
+  "observability": { "enabled": false },
+  "secrets": { "required": ["PLUGGY_CLIENT_ID", "PLUGGY_CLIENT_SECRET", "APP_TOKEN"] },
+}

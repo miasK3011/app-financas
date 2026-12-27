@@ -42,3 +42,8 @@ design/**/*.html
 # never committed to this public repo. Only the anonymized nubank-sample.csv is tracked.
 tests/fixtures/Nubank_*.csv
 tests/fixtures/*real*.csv
+
+# Servidor pessoal (server/): credenciais locais e estado do wrangler
+.dev.vars*
+!.dev.vars.example
+.wrangler/

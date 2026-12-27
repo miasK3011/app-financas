@@ -61,11 +61,11 @@ repositório; app igual ao de hoje com a integração desligada.
 
 ```text
 server/                                # NOVO, pacote isolado
-├── package.json, tsconfig.json, wrangler.jsonc   # observability desligado
+├── package.json, wrangler.jsonc       # observability desligado; tipos conferidos pelo tsc da raiz
 ├── .dev.vars.example                  # nomes dos segredos, sem valores
 ├── README.md                          # guia de configuração
-├── src/{index,auth,pluggy,mapping,contract}.ts
-└── scripts/probe.ts                   # sonda: imprime só a forma dos dados
+├── src/{index,auth,errors,pluggy,mapping,contract}.ts
+└── scripts/{probe,summarize}.ts       # sonda: imprime só a forma dos dados
 
 src/
 ├── domain/openFinance/{types,bankDay,classifyTransaction,matchKnownEntries,groupInstallments,shouldWarnMissing}.ts
