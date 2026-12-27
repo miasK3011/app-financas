@@ -204,7 +204,7 @@ async function generateCharges(today: Date): Promise<void> {
       ];
     });
 
-    storeOutcomes(tx, entries, decideEntries(tx, 'ASSINATURA', entries), null, (entry) =>
+    storeOutcomes(tx, entries, decideEntries(tx, 'ASSINATURA', entries), (entry) =>
       insertPurchaseFromEntry(
         tx,
         entry,

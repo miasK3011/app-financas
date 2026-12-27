@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 
 import { db } from '@/db/client';
@@ -20,6 +20,7 @@ import {
 import { canStartMidway } from '@/domain/installments/anchorInstallment';
 import { suggestLearnablePattern } from '@/domain/establishmentMatching/suggestLearnablePattern';
 import { allocateInstallmentNumber } from '@/domain/installments/allocateInstallmentsToInvoices';
+import { isSimilar } from '@/domain/openFinance/matchKnownEntries';
 import {
   type DuplicatePair,
   duplicatePair,
@@ -155,40 +156,51 @@ export function decideEntries(
   return reconcile(entries, candidates, known);
 }
 
+export type EntryExtra = Partial<typeof lancamentosExternos.$inferInsert>;
+
+/** Grava um lançamento recebido; sem `decisao` em `extra`, fica em dúvida. */
+export function insertEntry(
+  tx: DbExecutor,
+  entry: IncomingEntry,
+  extra: EntryExtra = {},
+): ExternalEntry {
+  return tx
+    .insert(lancamentosExternos)
+    .values({
+      id: randomUUID(),
+      fonte: entry.fonte,
+      chave: entry.chave,
+      assinaturaId: entry.assinaturaId,
+      cartaoId: entry.cartaoId,
+      descricaoOriginal: entry.descricao,
+      valor: entry.valor,
+      data: entry.data,
+      parcelaNumero: entry.parcelaNumero,
+      parcelasTotal: entry.parcelasTotal,
+      decisao: 'PENDENTE',
+      criadoEm: new Date(),
+      ...extra,
+    })
+    .returning()
+    .get();
+}
+
 /** Grava cada decisão. `create` faz a Compra de quem não tem correspondente. */
 export function storeOutcomes(
   tx: DbExecutor,
   entries: IncomingEntry[],
   outcomes: Outcome[],
-  loteImportacaoId: string | null,
   create: (entry: IncomingEntry) => Purchase,
+  /** De onde veio: lote, ou conta e sincronização. */
+  extra: (entry: IncomingEntry) => EntryExtra = () => ({}),
 ): void {
-  const now = new Date();
   const byKey = new Map(entries.map((entry) => [entry.chave, entry]));
 
   for (const outcome of outcomes) {
     const entry = byKey.get(outcome.chave);
     if (!entry || outcome.tipo === 'JA_CONHECIDO') continue;
 
-    const row = tx
-      .insert(lancamentosExternos)
-      .values({
-        id: randomUUID(),
-        fonte: entry.fonte,
-        chave: entry.chave,
-        loteImportacaoId,
-        assinaturaId: entry.assinaturaId,
-        cartaoId: entry.cartaoId,
-        descricaoOriginal: entry.descricao,
-        valor: entry.valor,
-        data: entry.data,
-        parcelaNumero: entry.parcelaNumero,
-        parcelasTotal: entry.parcelasTotal,
-        decisao: 'PENDENTE',
-        criadoEm: now,
-      })
-      .returning()
-      .get();
+    const row = insertEntry(tx, entry, extra(entry));
 
     if (outcome.tipo === 'LIGAR') {
       linkEntry(tx, row, outcome.compraId, outcome.numeroParcela);
@@ -225,12 +237,7 @@ function linkEntry(
   const compra = tx.select().from(compras).where(eq(compras.id, compraId)).get();
   if (!compra) throw new StaleReviewError('Esta compra não existe mais');
 
-  const exists = tx
-    .select({ id: parcelas.id })
-    .from(parcelas)
-    .where(and(eq(parcelas.compraId, compraId), eq(parcelas.numero, numeroParcela)))
-    .get();
-  if (!exists) {
+  if (!hasInstallment(tx, compraId, numeroParcela)) {
     if (!canStartMidway(compra.origem) || numeroParcela >= compra.parcelaAtual) {
       throw new StaleReviewError('Esta parcela não existe mais');
     }
@@ -244,6 +251,16 @@ function linkEntry(
       .run();
   }
   markDecided(tx, entry.id, 'LIGADO', compraId, numeroParcela);
+}
+
+export function hasInstallment(tx: DbExecutor, compraId: string, numero: number): boolean {
+  return Boolean(
+    tx
+      .select({ id: parcelas.id })
+      .from(parcelas)
+      .where(and(eq(parcelas.compraId, compraId), eq(parcelas.numero, numero)))
+      .get(),
+  );
 }
 
 /** Uma Compra de CSV ou do banco guarda a data da sua primeira parcela conhecida: mudam juntas. */
@@ -318,6 +335,37 @@ function matchingCandidates(entry: IncomingEntry, candidates: Candidate[]): Cand
     .map(({ candidate }) => candidate);
 }
 
+/**
+ * Compras ligadas a um lançamento do banco que sumiu e se parece com este:
+ * o banco pode ter trocado id e valor juntos (feature 005, research R7).
+ */
+function replacedBankCandidates(
+  tx: DbExecutor,
+  entry: ExternalEntry,
+  candidates: Candidate[],
+): Candidate[] {
+  if (entry.fonte !== 'OPEN_FINANCE' || entry.cartaoId === null) return [];
+  const comparable = (row: ExternalEntry) => ({ ...row, descricao: row.descricaoOriginal });
+  const vanished = tx
+    .select()
+    .from(lancamentosExternos)
+    .where(
+      and(
+        eq(lancamentosExternos.fonte, 'OPEN_FINANCE'),
+        eq(lancamentosExternos.cartaoId, entry.cartaoId),
+        isNotNull(lancamentosExternos.compraId),
+        gt(lancamentosExternos.ausencias, 0),
+      ),
+    )
+    .all()
+    .filter((row) => isSimilar(comparable(entry), comparable(row)));
+  return candidates.filter((candidate) =>
+    vanished.some(
+      (row) => row.compraId === candidate.compraId && row.numeroParcela === candidate.numeroParcela,
+    ),
+  );
+}
+
 /** Itens em dúvida, com as candidatas recalculadas na hora. */
 export async function listReviewItems(): Promise<ReviewItem[]> {
   const pending = db
@@ -349,7 +397,12 @@ export async function listReviewItems(): Promise<ReviewItem[]> {
       card,
       matchEstablishment(entry.descricaoOriginal).estabelecimentoId,
     );
-    const matches = matchingCandidates(incoming, candidates);
+    const matches = [
+      ...new Set([
+        ...matchingCandidates(incoming, candidates),
+        ...replacedBankCandidates(db, entry, candidates),
+      ]),
+    ];
     const display = loadPurchaseDisplay(matches.map((match) => match.compraId));
 
     return {
@@ -379,8 +432,9 @@ function canUseEntryValue(
   compra: { valor: number; parcelasTotal: number; assinaturaId: string | null },
 ): boolean {
   return (
-    entry.fonte === 'CSV_IMPORT' &&
-    compra.assinaturaId !== null &&
+    // O banco pode trocar o id e o valor juntos (gorjeta, combustível).
+    (entry.fonte === 'OPEN_FINANCE' ||
+      (entry.fonte === 'CSV_IMPORT' && compra.assinaturaId !== null)) &&
     compra.parcelasTotal === 1 &&
     compra.valor !== entry.valor
   );
@@ -440,6 +494,7 @@ export async function resolveAsSame(
   db.transaction((tx) => {
     const entry = getPendingEntry(tx, entryId);
     linkEntry(tx, entry, compraId, numeroParcela);
+    dropReplacedBankEntries(tx, entry, compraId, numeroParcela);
 
     const compra = tx.select().from(compras).where(eq(compras.id, compraId)).get();
     if (
@@ -461,6 +516,27 @@ export async function resolveAsSame(
       rebuildInstallmentsIn(tx, compraId);
     }
   });
+}
+
+/** O banco trocou o id deste lançamento: o registro antigo não vai mais aparecer. */
+function dropReplacedBankEntries(
+  tx: DbExecutor,
+  entry: ExternalEntry,
+  compraId: string,
+  numeroParcela: number,
+): void {
+  if (entry.fonte !== 'OPEN_FINANCE') return;
+  tx.delete(lancamentosExternos)
+    .where(
+      and(
+        eq(lancamentosExternos.fonte, 'OPEN_FINANCE'),
+        eq(lancamentosExternos.compraId, compraId),
+        eq(lancamentosExternos.numeroParcela, numeroParcela),
+        gt(lancamentosExternos.ausencias, 0),
+        ne(lancamentosExternos.id, entry.id),
+      ),
+    )
+    .run();
 }
 
 /** "São diferentes": cria a Compra pelo mesmo caminho da importação. */
@@ -565,7 +641,7 @@ export async function getLearnOffer(entryId: string): Promise<LearnOffer | null>
     .innerJoin(estabelecimentos, eq(compras.estabelecimentoId, estabelecimentos.id))
     .where(eq(lancamentosExternos.id, entryId))
     .get();
-  if (!row || row.fonte !== 'CSV_IMPORT') return null;
+  if (!row || row.fonte === 'ASSINATURA') return null;
   if (loadEstablishmentMatcher(db)(row.descricaoOriginal).estabelecimentoId) return null;
 
   const texto = suggestLearnablePattern(row.descricaoOriginal);
@@ -629,25 +705,55 @@ export type UndoPreview = {
   alteradas: { compraId: string; descricao: string; valor: number; motivos: UndoReason[] }[];
 };
 
-export async function previewUndo(loteId: string): Promise<UndoPreview> {
-  return buildUndoPreview(db, loteId);
+/** O que se desfaz de uma vez: um arquivo importado ou uma sincronização. */
+export type UndoSource = { loteId: string } | { sincronizacaoId: string };
+
+function entriesOf(source: UndoSource) {
+  return 'loteId' in source
+    ? eq(lancamentosExternos.loteImportacaoId, source.loteId)
+    : eq(lancamentosExternos.sincronizacaoId, source.sincronizacaoId);
 }
 
-function buildUndoPreview(tx: DbExecutor, loteId: string): UndoPreview {
+function entriesFromElsewhere(source: UndoSource) {
+  const [column, id] =
+    'loteId' in source
+      ? [lancamentosExternos.loteImportacaoId, source.loteId]
+      : [lancamentosExternos.sincronizacaoId, source.sincronizacaoId];
+  return and(
+    inArray(lancamentosExternos.fonte, ['CSV_IMPORT', 'OPEN_FINANCE']),
+    or(isNull(column), ne(column, id)),
+  );
+}
+
+export async function previewUndo(source: UndoSource): Promise<UndoPreview> {
+  return buildUndoPreview(db, source);
+}
+
+/** Sem `compraIds`, considera todas as Compras criadas por `source`. */
+export function buildUndoPreview(
+  tx: DbExecutor,
+  source: UndoSource,
+  compraIds?: string[],
+): UndoPreview {
+  const batchEntries = tx.select().from(lancamentosExternos).where(entriesOf(source)).all();
+  const createdIds = batchEntries.flatMap((entry) =>
+    entry.decisao === 'CRIADO' && entry.compraId ? [entry.compraId] : [],
+  );
   const purchases = tx
     .select({ compra: compras, categoriaHerdada: estabelecimentos.categoriaId })
     .from(compras)
     .leftJoin(estabelecimentos, eq(compras.estabelecimentoId, estabelecimentos.id))
-    .where(eq(compras.loteImportacaoId, loteId))
+    .where(
+      compraIds
+        ? inArray(compras.id, compraIds)
+        : 'loteId' in source
+          ? eq(compras.loteImportacaoId, source.loteId)
+          : inArray(compras.id, createdIds),
+    )
     .all();
   const ids = purchases.map(({ compra }) => compra.id);
   const own = new Set(ids);
 
-  const batchEntries = tx
-    .select()
-    .from(lancamentosExternos)
-    .where(eq(lancamentosExternos.loteImportacaoId, loteId))
-    .all();
   const createdEntries = new Map(
     batchEntries
       .filter((entry) => entry.decisao === 'CRIADO')
@@ -657,13 +763,7 @@ function buildUndoPreview(tx: DbExecutor, loteId: string): UndoPreview {
     tx
       .select({ compraId: lancamentosExternos.compraId })
       .from(lancamentosExternos)
-      .where(
-        and(
-          inArray(lancamentosExternos.compraId, ids),
-          eq(lancamentosExternos.fonte, 'CSV_IMPORT'),
-          ne(lancamentosExternos.loteImportacaoId, loteId),
-        ),
-      )
+      .where(and(inArray(lancamentosExternos.compraId, ids), entriesFromElsewhere(source)))
       .all()
       .map((row) => row.compraId),
   );
@@ -734,7 +834,7 @@ export type UndoMode = 'REMOVER_TUDO' | 'MANTER_ALTERADAS';
 export async function undoImport(loteId: string, mode: UndoMode): Promise<void> {
   db.transaction((tx) => {
     // Recalculado aqui: a Compra pode ter mudado com o aviso aberto.
-    const { plan } = buildUndoPreview(tx, loteId);
+    const { plan } = buildUndoPreview(tx, { loteId });
     const changed = plan.comAlteracoes.map((item) => item.compraId);
     const removed = mode === 'REMOVER_TUDO' ? [...plan.remover, ...changed] : plan.remover;
 
@@ -761,13 +861,13 @@ export async function undoImport(loteId: string, mode: UndoMode): Promise<void> 
       .set({ loteImportacaoId: null })
       .where(eq(compras.loteImportacaoId, loteId))
       .run();
-    for (const compraId of linkedPurchases) dropInstallmentsAddedByUndoneImport(tx, compraId);
+    for (const compraId of linkedPurchases) dropInstallmentsAddedByUndone(tx, compraId);
     tx.delete(lotesImportacao).where(eq(lotesImportacao.id, loteId)).run();
   });
 }
 
 /** Devolve ao tamanho anterior a Compra que a importação desfeita tinha completado (`linkEntry`). */
-function dropInstallmentsAddedByUndoneImport(tx: DbExecutor, compraId: string): void {
+export function dropInstallmentsAddedByUndone(tx: DbExecutor, compraId: string): void {
   const compra = tx.select().from(compras).where(eq(compras.id, compraId)).get();
   if (!compra || !canStartMidway(compra.origem)) return;
   const first = tx

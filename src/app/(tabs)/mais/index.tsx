@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import {
   ChevronRight,
   FileUp,
+  Landmark,
   Layers,
   ListChecks,
   Repeat,
@@ -78,9 +79,16 @@ const SECTIONS: Section[] = [
     title: 'Dados',
     items: [
       {
+        href: '/open-finance',
+        label: 'Open Finance',
+        subtitle: 'Compras do cartão direto do banco',
+        icon: Landmark,
+        iconName: 'Landmark',
+      },
+      {
         href: '/conciliacao/revisar',
         label: 'Revisar lançamentos',
-        subtitle: 'Dúvidas das importações',
+        subtitle: 'Dúvidas a resolver',
         icon: ListChecks,
         iconName: 'ListChecks',
       },

@@ -7,10 +7,11 @@
 function bankDay(iso: string): Date;
 
 /**
- * Pagamento de fatura → DESCARTAR; sem valor em reais ou estorno positivo →
- * REVISAR. Outros créditos → LANCAR, com valor negativo (research R9).
+ * Pagamento de fatura → DESCARTAR; sem valor em reais → ADIAR (fica de fora e
+ * é contado, até o banco converter); estorno positivo → REVISAR. Outros
+ * créditos → LANCAR, com valor negativo (research R9).
  */
-function classifyTransaction(tx: BankTransaction): 'LANCAR' | 'DESCARTAR' | 'REVISAR';
+function classifyTransaction(tx: BankTransaction): 'LANCAR' | 'DESCARTAR' | 'REVISAR' | 'ADIAR';
 
 /** Casa o que chegou com o já recebido, mesmo com id trocado (research R7). */
 function matchKnownEntries(incoming: BankEntry[], known: KnownEntry[]): {
@@ -40,7 +41,9 @@ function shouldWarnMissing(ausencias: number, ausenteDesde: Date, today: Date): 
 |---|---|
 | Mudou só o id ou a situação no banco | Atualiza o lançamento; a compra não muda |
 | Mudou valor ou data, compra criada pelo banco e não editada | Atualiza a compra |
-| Mudou valor ou data, compra manual, de CSV ou editada | Revisão: "O banco mudou o valor de X para Y" |
+| Mudou valor ou data, compra manual, de CSV ou editada | Revisão: "O banco mudou o valor". A data só pergunta se levar a compra para outra fatura |
+| Mudou id e valor juntos | Dúvida: "É a mesma" troca o registro antigo pelo novo e oferece o valor do banco |
+| Parcela nova de compra que o usuário excluiu ou ignorou | Herda a decisão: não volta |
 | Sumiu | Conta ausência; após o prazo, pergunta se quer remover. Nunca apaga |
 | Decisão anterior `IGNORADO` ou `EXCLUIDO` | Continua valendo |
 
@@ -57,17 +60,17 @@ function shouldWarnMissing(ausencias: number, ausenteDesde: Date, today: Date): 
 ```ts
 // serverCredentials (expo-secure-store)
 getServerAccess(): Promise<{ url: string; token: string } | null>;
-saveServerAccess(url: string, token: string): Promise<void>; // recusa o que não for https
+getOrCreateToken(): Promise<string>;       // gerada uma vez, antes do endereço
+saveServerUrl(url: string): Promise<void>; // só depois do teste; recusa o que não for https
 clearServerAccess(): Promise<void>;
 
 // openFinanceRepository
-addConnection(itemId: string): Promise<Connection>;
-replaceConnection(conexaoId: string, novoItemId: string): Promise<void>;
-linkAccount(contaId: string, cartaoId: string, dataInicial: Date): Promise<void>;
-unlinkAccount(contaId: string): Promise<void>;
-syncAll(opts: { forcar: boolean }): Promise<SyncSummary>;
+addConnection(itemId: string): Promise<AddConnectionResult>; // avisa se o banco já existe com outro código
+replaceConnection(conexaoId: string, nova: Connection): Promise<void>;
+saveAccountLinks(links: AccountLink[]): Promise<void>; // todas juntas; cartão nulo = não usar
+syncAll(opts: { forcar: boolean }): Promise<SyncSummary | null>;
 undoSync(sincronizacaoId: string, mode: UndoMode): Promise<void>;
-bringBack(sincronizacaoId: string): Promise<void>;
+bringBack(sincronizacaoId: string): Promise<SyncSummary | null>;
 disconnect(): Promise<void>; // apaga acesso e conexões; compras ficam
 ```
 

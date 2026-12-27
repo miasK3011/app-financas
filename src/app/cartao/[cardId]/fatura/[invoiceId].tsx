@@ -151,7 +151,9 @@ export default function FaturaDetalheScreen() {
                     {group.rows.map((row, index) => {
                       const isSplit = row.valorResponsabilidade !== row.valor;
                       const isUnrecognized =
-                        row.compra.origem === 'CSV_IMPORT' && !row.estabelecimento;
+                        (row.compra.origem === 'CSV_IMPORT' ||
+                          row.compra.origem === 'OPEN_FINANCE') &&
+                        !row.estabelecimento;
 
                       return (
                         <XStack

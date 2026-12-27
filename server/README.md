@@ -27,6 +27,9 @@ O resultado mostra só contagens e nomes de campos: nenhum valor, nome, data ou 
 
 ## 3. Publicar na Cloudflare
 
+No app, abra **Mais → Open Finance → Começar** e toque em **Copiar** para ter a chave do app. Passe-a
+para o computador por um meio privado, como o seu gerenciador de senhas.
+
 Ative antes a verificação em duas etapas da sua conta. O plano gratuito é suficiente.
 
 ```bash
@@ -37,6 +40,14 @@ npx wrangler secret put PLUGGY_CLIENT_SECRET
 npx wrangler secret put APP_TOKEN        # a chave gerada pelo app
 npm run deploy
 ```
+
+O último comando mostra o endereço do servidor, terminado em `.workers.dev`.
+
+## 4. Ligar o app
+
+1. Cole o endereço em **Mais → Open Finance** e toque em **Testar conexão**.
+2. Cole o código do banco (`itemId`).
+3. Escolha qual cartão do app recebe cada cartão do banco e desde quando buscar.
 
 ## Se algo der errado
 

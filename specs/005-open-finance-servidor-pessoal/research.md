@@ -80,8 +80,10 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
 
   | Situação | `dataCompra` | `parcelaAtual` |
   |---|---|---|
-  | `purchaseDate` a partir da data inicial da conta | A original | 1 |
-  | Comprada antes da data inicial, ou sem `purchaseDate` | A da menor parcela recebida | O número dela |
+  | A parcela 1 veio | A dela, que é a da compra original | 1 |
+  | Só vieram as seguintes (comprada antes da data inicial) | A da menor recebida | O número dela |
+
+  `purchaseDate` serve para saber quais parcelas são da mesma compra, não para datar a compra.
 
   Usar a data original com a parcela 4 poria a 4ª na fatura da 1ª. Criar as parcelas 1 a 3 mudaria
   faturas antigas (FR-025).

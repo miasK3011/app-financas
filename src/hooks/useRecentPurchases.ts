@@ -1,7 +1,8 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { listRecentPurchases, type RecentPurchaseRow } from '@/repositories/purchasesRepository';
+
+import { useRefreshOnFocus } from './useRefreshOnFocus';
 
 /** Início · Main ("Transações recentes"): últimas N Compras registradas. */
 export function useRecentPurchases(limit: number) {
@@ -14,11 +15,7 @@ export function useRecentPurchases(limit: number) {
     setLoading(false);
   }, [limit]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { purchases, loading, refresh };
 }

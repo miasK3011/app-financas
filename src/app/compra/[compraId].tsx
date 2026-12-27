@@ -340,6 +340,17 @@ export default function EditarTransacaoScreen() {
               {dataCompra && <DateField value={dataCompra} onChangeValue={setDataCompra} />}
             </YStack>
           </XStack>
+
+          {original?.origem === 'OPEN_FINANCE' && (
+            <XStack justifyContent="space-between" gap="$3">
+              <Text fontSize={13} color="$textSecondary">
+                Origem
+              </Text>
+              <Text fontSize={13} fontWeight="600" color="$text">
+                Veio do banco
+              </Text>
+            </XStack>
+          )}
         </FormCard>
 
         <FormCard title="Pagamento">

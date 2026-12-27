@@ -32,7 +32,7 @@ Migration `0005`, só acréscimos. O **servidor não tem banco**. Endereço e ch
 | `id` | text PK | |
 | `contaExternaId` | text FK → `contas_externas.id` | |
 | `iniciadaEm`, `finalizadaEm` | timestamp | |
-| `resultado` | text | `SUCESSO` ou o código do erro |
+| `resultado` | text | `SUCESSO`, o código do erro, ou `DESFEITA` |
 | `criadas`, `reconhecidas`, `emDuvida`, `ignoradas` | integer | |
 
 Guarda as que trouxeram algo e, por conta, a última com sucesso e o último erro. As demais são
@@ -62,7 +62,7 @@ apagadas ao gravar uma nova.
 | Unir duplicatas, excluir compra | Sem mudança: já tratam qualquer `fonte` |
 | Desconectar | Apaga conexões e contas; compras e decisões ficam |
 | Backup | Inclui as três tabelas e as colunas novas, com padrão vazio. **Nunca** endereço nem chave |
-| Restaurar | A integração volta desligada até informar o servidor de novo |
+| Restaurar | Em outro celular, volta desligada até informar o servidor de novo. No mesmo, o acesso continua salvo |
 
 **Limitação**: uma versão antiga do app recusa um backup que contenha compra de origem
 `OPEN_FINANCE`. Backups antigos continuam aceitos na versão nova.

@@ -26,6 +26,12 @@ import {
   type ReviewItem,
   type ReviewOption,
 } from '@/repositories/externalEntriesRepository';
+import {
+  answerBankChange,
+  type BankQuestion,
+  keepMissingPurchase,
+} from '@/repositories/openFinanceRepository';
+import { deletePurchase } from '@/repositories/purchasesRepository';
 import { colors } from '@/theme/colors';
 
 /** Por que o app desconfia que são a mesma compra. */
@@ -101,6 +107,12 @@ function OptionRow({
   );
 }
 
+const SOURCE_LABEL: Record<ExternalEntry['fonte'], string> = {
+  ASSINATURA: 'Cobrança da assinatura',
+  CSV_IMPORT: 'Veio da fatura',
+  OPEN_FINANCE: 'Veio do banco',
+};
+
 function ReviewStep({
   item,
   busy,
@@ -118,12 +130,13 @@ function ReviewStep({
   const [picked, setPicked] = useState(0);
   const [usarValor, setUsarValor] = useState(true);
   const option = opcoes[Math.min(picked, opcoes.length - 1)] as ReviewOption | undefined;
-  const fromSubscription = entry.fonte === 'ASSINATURA';
+  const valueLabel =
+    entry.fonte === 'OPEN_FINANCE' ? 'Usar o valor do banco' : 'Usar o valor da fatura';
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, flexGrow: 1 }}>
       <Text fontSize={13} color="$textSecondary">
-        {fromSubscription ? 'Cobrança da assinatura' : 'Veio da fatura'}
+        {SOURCE_LABEL[entry.fonte]}
       </Text>
       <Money cents={entry.valor} fontSize={32} fontWeight="600" color="$text" />
       <Text fontSize={14.5} fontWeight="600" color="$text" marginTop={4}>
@@ -171,16 +184,18 @@ function ReviewStep({
         >
           <YStack flex={1}>
             <Text fontSize={14.5} fontWeight="600" color="$text">
-              Usar o valor da fatura
+              {valueLabel}
             </Text>
             <Text fontSize={12.5} color="$textTertiary">
-              Muda só a cobrança deste mês para {formatBRL(entry.valor)}
+              {entry.assinaturaId || option.ehAssinatura
+                ? `Muda só a cobrança deste mês para ${formatBRL(entry.valor)}`
+                : `Muda a compra para ${formatBRL(entry.valor)}`}
             </Text>
           </YStack>
           <Switch
             value={usarValor}
             onValueChange={setUsarValor}
-            accessibilityLabel="Usar o valor da fatura"
+            accessibilityLabel={valueLabel}
             trackColor={{ true: colors.primary, false: colors.textTertiary }}
             thumbColor={colors.surface}
           />
@@ -205,6 +220,82 @@ function ReviewStep({
         <SecondaryButton tone="plain" onPress={onIgnore} disabled={busy}>
           Ignorar este lançamento
         </SecondaryButton>
+      </YStack>
+    </ScrollView>
+  );
+}
+
+/** Uma compra que já está no app e o banco mudou ou deixou de mostrar (feature 005). */
+function BankQuestionStep({
+  question,
+  busy,
+  onChange,
+  onKeep,
+  onRemove,
+}: {
+  question: BankQuestion;
+  busy: boolean;
+  onChange: (usarDoBanco: boolean) => void;
+  onKeep: () => void;
+  onRemove: () => void;
+}) {
+  const changed = question.tipo === 'MUDOU' ? question : null;
+  const newValue = changed?.novoValor ?? null;
+  const newDate = changed?.novaData ?? null;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, flexGrow: 1 }}>
+      <Text fontSize={13} color="$textSecondary">
+        {!changed
+          ? 'Não aparece mais no banco'
+          : newValue === null
+            ? 'O banco mudou a data'
+            : 'O banco mudou o valor'}
+      </Text>
+      <XStack alignItems="baseline" gap={10} flexWrap="wrap">
+        {newValue !== null && (
+          <Money
+            cents={question.valor}
+            fontSize={18}
+            color="$textSecondary"
+            textDecorationLine="line-through"
+          />
+        )}
+        <Money cents={newValue ?? question.valor} fontSize={32} fontWeight="600" color="$text" />
+      </XStack>
+      <Text fontSize={14.5} fontWeight="600" color="$text" marginTop={4}>
+        {question.descricao}
+      </Text>
+      <Text fontSize={12.5} color="$textTertiary">
+        {dayLabel(question.dataCompra)} · {question.cartaoNome}
+      </Text>
+      <Text fontSize={14.5} lineHeight={22} color="$textSecondary" marginTop={20}>
+        {question.tipo === 'SUMIU'
+          ? `O banco deixou de mostrar esta compra há ${plural(question.dias, 'dia', 'dias')}. Ela pode ter sido cancelada.`
+          : `${newDate ? `No banco, a data é ${dayLabel(newDate)}, o que muda a fatura dela. ` : ''}Esta compra foi cadastrada ou alterada por você, então o app não mudou nada sozinho.`}
+      </Text>
+      <YStack gap={10} marginTop="auto" paddingTop={24}>
+        <PrimaryButton
+          onPress={() => (changed ? onChange(true) : onKeep())}
+          disabled={busy}
+          color="white"
+          fontWeight="700"
+          borderRadius={999}
+        >
+          {!changed
+            ? 'Manter a compra'
+            : newValue === null
+              ? 'Usar a data do banco'
+              : `Usar ${formatBRL(newValue)}`}
+        </PrimaryButton>
+        {changed ? (
+          <SecondaryButton onPress={() => onChange(false)} disabled={busy}>
+            {newValue === null ? 'Manter a data atual' : `Manter ${formatBRL(question.valor)}`}
+          </SecondaryButton>
+        ) : (
+          <SecondaryButton tone="danger" onPress={onRemove} disabled={busy}>
+            Remover do app
+          </SecondaryButton>
+        )}
       </YStack>
     </ScrollView>
   );
@@ -289,10 +380,11 @@ function LearnStep({
 
 /** Feature 004: um lançamento em dúvida por vez. Nada aqui entrou em fatura ou saldo ainda. */
 export default function RevisarScreen() {
-  const { items, loading, resolvidos, refresh, advance } = useReviewItems();
+  const { items, questions, loading, resolvidos, refresh, advance } = useReviewItems();
   const [offer, setOffer] = useState<LearnOffer | null>(null);
   const [busy, setBusy] = useState(false);
   const item = items[0] as ReviewItem | undefined;
+  const question = questions[0] as BankQuestion | undefined;
 
   /** Um toque por vez; se algo mudou por baixo, mostra o motivo e recarrega as opções. */
   const run = async (action: () => Promise<void>) => {
@@ -308,12 +400,12 @@ export default function RevisarScreen() {
     }
   };
 
-  const total = resolvidos + items.length;
+  const total = resolvidos + items.length + questions.length;
   const position = `${resolvidos + 1} de ${total}`;
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader title="Revisar" aside={item ? position : undefined} />
+      <ScreenHeader title="Revisar" aside={item || question ? position : undefined} />
       {loading ? (
         <ActivityIndicator style={{ marginTop: 24 }} />
       ) : offer ? (
@@ -362,10 +454,34 @@ export default function RevisarScreen() {
             })
           }
         />
+      ) : question ? (
+        <BankQuestionStep
+          key={question.entryId}
+          question={question}
+          busy={busy}
+          onChange={(usarDoBanco) =>
+            run(async () => {
+              await answerBankChange(question.entryId, usarDoBanco);
+              await advance();
+            })
+          }
+          onKeep={() =>
+            run(async () => {
+              await keepMissingPurchase(question.compraId);
+              await advance();
+            })
+          }
+          onRemove={() =>
+            run(async () => {
+              await deletePurchase(question.compraId);
+              await advance();
+            })
+          }
+        />
       ) : (
         <EmptyState
           title="Tudo revisado"
-          message="Novas dúvidas aparecem aqui depois de uma importação."
+          message="Novas dúvidas aparecem aqui depois de uma importação ou sincronização."
         />
       )}
     </Screen>

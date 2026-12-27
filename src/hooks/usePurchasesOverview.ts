@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { computeMonthRange } from '@/domain/purchasesOverview/monthRange';
@@ -11,6 +10,8 @@ import {
 } from '@/repositories/purchasesRepository';
 import { listInvoiceDueDatesWithParcela } from '@/repositories/invoicesRepository';
 
+import { useRefreshOnFocus } from './useRefreshOnFocus';
+
 /** Tela Compras (mês atual/passado): linha do tempo das Compras feitas no mês (feature 003). */
 export function useMonthPurchases(year: number, month: number) {
   const [rows, setRows] = useState<PurchaseListRow[]>([]);
@@ -22,11 +23,7 @@ export function useMonthPurchases(year: number, month: number) {
     setLoading(false);
   }, [year, month]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { rows, loading, refresh };
 }
@@ -46,11 +43,7 @@ export function useMonthRange() {
     setLoading(false);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { range, loading, refresh };
 }
@@ -66,11 +59,7 @@ export function useForecastInvoices(year: number, month: number) {
     setLoading(false);
   }, [year, month]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { groups, loading, refresh };
 }

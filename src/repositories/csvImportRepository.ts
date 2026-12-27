@@ -201,8 +201,13 @@ export async function importCsv(
           linhasIgnoradas: result.ignoradas,
         })
         .run();
-      storeOutcomes(tx, entries, outcomes, loteId, (entry) =>
-        insertPurchaseFromEntry(tx, entry, card, loteId, matchEstablishment(entry.descricao)),
+      storeOutcomes(
+        tx,
+        entries,
+        outcomes,
+        (entry) =>
+          insertPurchaseFromEntry(tx, entry, card, loteId, matchEstablishment(entry.descricao)),
+        () => ({ loteImportacaoId: loteId }),
       );
     }
     return result;

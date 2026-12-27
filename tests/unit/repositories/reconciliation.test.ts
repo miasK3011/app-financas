@@ -375,7 +375,7 @@ describe('desfazer importação', () => {
     await setPurchaseTags(find('Livraria').id, ['estudo']);
     await updatePurchase(find('Jantar').id, { valorResponsabilidade: 4500 });
 
-    const preview = await previewUndo(loteId!);
+    const preview = await previewUndo({ loteId: loteId! });
     expect(preview.plan.remover).toHaveLength(1);
     expect(preview.alteradas.map(({ descricao, motivos }) => [descricao, motivos]).sort()).toEqual([
       ['Jantar', ['DIVIDIDA']],
