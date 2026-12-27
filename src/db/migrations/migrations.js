@@ -6,6 +6,7 @@ import m0001 from './0001_bumpy_metal_master.sql';
 import m0002 from './0002_peaceful_blade.sql';
 import m0003 from './0003_light_betty_ross.sql';
 import m0004 from './0004_clumsy_toad_men.sql';
+import m0005 from './0005_open_finance.sql';
 
   export default {
     journal,
@@ -14,7 +15,8 @@ import m0004 from './0004_clumsy_toad_men.sql';
 m0001,
 m0002,
 m0003,
-m0004
+m0004,
+m0005
     }
   }
   

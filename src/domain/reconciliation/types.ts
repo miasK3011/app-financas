@@ -1,5 +1,5 @@
 /** Feature 004 — `contracts/reconciliation.md`. */
-export type EntrySource = 'CSV_IMPORT' | 'ASSINATURA';
+export type EntrySource = 'CSV_IMPORT' | 'ASSINATURA' | 'OPEN_FINANCE';
 
 export type InvoicePeriod = { year: number; month: number };
 

@@ -24,6 +24,7 @@ import { db } from '@/db/client';
 import migrations from '@/db/migrations/migrations';
 import { seedPredefinedCategories } from '@/db/seed';
 import { refreshMissingLogos } from '@/repositories/logoMaintenance';
+import { syncAll } from '@/repositories/openFinanceRepository';
 import { generatePendingCharges } from '@/repositories/subscriptionsRepository';
 import tamaguiConfig from '@/theme/tamagui.config';
 
@@ -63,9 +64,13 @@ export default function RootLayout() {
   // aqui não deve travar o boot (só tenta de novo na próxima abertura).
   useEffect(() => {
     if (!seedReady) return;
-    generatePendingCharges().catch((error) => {
-      console.error('[assinaturas] falha ao gerar cobranças pendentes', error);
-    });
+    generatePendingCharges()
+      .catch((error) => {
+        console.error('[assinaturas] falha ao gerar cobranças pendentes', error);
+      })
+      // FR-020: em segundo plano; erros aparecem só em Open Finance.
+      .then(() => syncAll({ forcar: false }))
+      .catch(() => {});
     // FR-060: move logotipos do cache legado e rebaixa os que sumiram.
     refreshMissingLogos().catch(() => {});
   }, [seedReady]);
@@ -133,6 +138,11 @@ export default function RootLayout() {
               name="conciliacao/novo-estabelecimento"
               options={{ presentation: 'modal' }}
             />
+            <Stack.Screen name="open-finance/index" />
+            <Stack.Screen name="open-finance/servidor" />
+            <Stack.Screen name="open-finance/banco" />
+            <Stack.Screen name="open-finance/cartoes" />
+            <Stack.Screen name="open-finance/novo-cartao" />
             <Stack.Screen name="renda/index" />
             <Stack.Screen name="renda/nova-entrada" options={{ presentation: 'modal' }} />
           </Stack>

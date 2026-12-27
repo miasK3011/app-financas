@@ -17,7 +17,8 @@ usam credencial nem identidade do usuário, com resultado em cache local.
 
 **Integrações opcionais**, restritas a esta lista fechada:
 
-- **Open Finance via Pluggy**: leitura das contas do próprio usuário, com credenciais dele;
+- **Open Finance via Pluggy**: leitura das contas do próprio usuário, com credenciais dele, por um
+  servidor pessoal que só repassa os dados: NÃO DEVE armazená-los nem registrá-los em log;
 - **Caixa de entrada para agentes de IA (MCP)**: servidor pessoal do próprio usuário que guarda
   somente lançamentos pendentes e os nomes de cartões e categorias. Histórico, saldos e faturas
   NÃO DEVEM sair do dispositivo, e um lançamento é apagado do servidor após gravado no app.
@@ -27,8 +28,12 @@ Toda integração opcional DEVE:
 - vir desligada por padrão e só ser ativada por ação explícita do usuário;
 - poder ser desligada a qualquer momento, sem perda dos dados já gravados no app;
 - falhar sem bloquear nem atrasar o uso do app, informando o problema na própria tela dela;
-- guardar credenciais somente no armazenamento seguro do dispositivo, NUNCA no banco, no arquivo
-  de backup, em logs, no código ou no repositório.
+- guardar credenciais somente no armazenamento seguro do dispositivo ou, quando a integração usar
+  servidor pessoal, no cofre de segredos dele; NUNCA no banco, no arquivo de backup, em logs, no
+  código ou no repositório.
+
+**Servidor pessoal** é o publicado pelo próprio usuário, na conta dele. NÃO DEVE existir servidor
+compartilhado entre usuários do app.
 
 O uso de rede, de qualquer tipo, NUNCA é pré-requisito de outra funcionalidade. Uma integração
 fora da lista acima é rejeitada por padrão e exige nova emenda.
@@ -112,4 +117,4 @@ com os princípios aqui definidos; qualquer inconsistência descoberta durante
 `/speckit-analyze` deve ser resolvida atualizando a spec/plano ou emendando esta
 constituição, nunca ignorada silenciosamente.
 
-**Version**: 2.0.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-26
+**Version**: 2.1.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-26

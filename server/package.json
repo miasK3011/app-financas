@@ -1,0 +1,30 @@
+{
+  "name": "trocadin-servidor-pessoal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "probe": "node --env-file=.dev.vars scripts/probe.ts"
+  },
+  "cloudflare": {
+    "bindings": {
+      "PLUGGY_CLIENT_ID": {
+        "description": "Client ID, em meu.pluggy.ai → Acesso à API"
+      },
+      "PLUGGY_CLIENT_SECRET": {
+        "description": "Client Secret, no mesmo lugar"
+      },
+      "APP_TOKEN": {
+        "description": "Chave de acesso gerada pelo app em Mais → Open Finance"
+      }
+    }
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

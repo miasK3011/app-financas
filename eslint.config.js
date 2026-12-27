@@ -3,7 +3,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = [
   ...expoConfig,
   {
-    ignores: ['dist/*', 'src/db/migrations/*', '.expo/*'],
+    ignores: ['dist/*', 'src/db/migrations/*', '.expo/*', 'server/.wrangler/*'],
   },
   {
     // The React Compiler experiment (app.json) is disabled: this app's

@@ -22,6 +22,7 @@ const ORIGIN_LABEL: Record<DuplicateSide['origem'], string> = {
   MANUAL: 'Cadastrada por você',
   CSV_IMPORT: 'Fatura importada',
   ASSINATURA: 'Assinatura',
+  OPEN_FINANCE: 'Veio do banco',
 };
 
 function detailsOf(side: DuplicateSide): string {

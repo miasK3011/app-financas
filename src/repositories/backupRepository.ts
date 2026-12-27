@@ -11,7 +11,9 @@ import {
   categorias,
   compraTags,
   compras,
+  conexoesExternas,
   configuracoesRenda,
+  contasExternas,
   duplicatasDescartadas,
   entradasAvulsas,
   estabelecimentos,
@@ -23,6 +25,7 @@ import {
   padroesReconhecimento,
   parcelas,
   reservas,
+  sincronizacoes,
   tags,
 } from '@/db/schema';
 import type { BackupFile, FullDataSnapshot } from '@/domain/backup/serializeBackup';
@@ -31,7 +34,7 @@ import { type ValidateBackupResult, validateBackupFile } from '@/domain/backup/v
 
 import { refreshMissingLogos } from './logoMaintenance';
 
-/** Lê as 19 tabelas por completo — sem paginação (volume de uso pessoal). */
+/** Lê todas as tabelas por completo — sem paginação (volume de uso pessoal). */
 export async function exportAll(): Promise<BackupFile> {
   const snapshot: FullDataSnapshot = {
     cartoes: await db.select().from(cartoes),
@@ -53,6 +56,9 @@ export async function exportAll(): Promise<BackupFile> {
     metaConsumoIdeal: (await db.select().from(metaConsumoIdeal))[0] ?? null,
     lancamentosExternos: await db.select().from(lancamentosExternos),
     duplicatasDescartadas: await db.select().from(duplicatasDescartadas),
+    conexoesExternas: await db.select().from(conexoesExternas),
+    contasExternas: await db.select().from(contasExternas),
+    sincronizacoes: await db.select().from(sincronizacoes),
   };
 
   return serializeBackup(snapshot);
@@ -70,6 +76,9 @@ export async function restoreAll(file: BackupFile): Promise<void> {
   db.transaction((tx) => {
     // Deleta filhos antes de pais.
     tx.delete(lancamentosExternos).run();
+    tx.delete(sincronizacoes).run();
+    tx.delete(contasExternas).run();
+    tx.delete(conexoesExternas).run();
     tx.delete(duplicatasDescartadas).run();
     tx.delete(entradasAvulsas).run();
     tx.delete(parcelas).run();
@@ -116,6 +125,11 @@ export async function restoreAll(file: BackupFile): Promise<void> {
     if (data.parcelas.length > 0) tx.insert(parcelas).values(data.parcelas).run();
     if (data.entradasAvulsas.length > 0)
       tx.insert(entradasAvulsas).values(data.entradasAvulsas).run();
+    if (data.conexoesExternas.length > 0) {
+      tx.insert(conexoesExternas).values(data.conexoesExternas).run();
+    }
+    if (data.contasExternas.length > 0) tx.insert(contasExternas).values(data.contasExternas).run();
+    if (data.sincronizacoes.length > 0) tx.insert(sincronizacoes).values(data.sincronizacoes).run();
     if (data.lancamentosExternos.length > 0) {
       tx.insert(lancamentosExternos).values(data.lancamentosExternos).run();
     }

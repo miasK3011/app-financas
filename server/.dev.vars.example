@@ -1,0 +1,4 @@
+# Copie para .dev.vars e preencha. O arquivo .dev.vars nunca vai para o Git.
+PLUGGY_CLIENT_ID=""
+PLUGGY_CLIENT_SECRET=""
+APP_TOKEN=""

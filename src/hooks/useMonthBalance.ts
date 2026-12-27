@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { balanceEntries } from '@/domain/cashflow/balanceEntries';
@@ -13,6 +12,8 @@ import {
 import { getIncomeForMonth } from '@/repositories/incomeConfigRepository';
 import { listInvoicesDueInMonth } from '@/repositories/invoicesRepository';
 import { listPixPurchasesForMonth } from '@/repositories/purchasesRepository';
+
+import { useRefreshOnFocus } from './useRefreshOnFocus';
 
 /**
  * Saldo do mês (FR-015) + as entradas avulsas do mês, para a tela
@@ -59,11 +60,7 @@ export function useMonthBalance(year: number, month: number) {
     setLoading(false);
   }, [year, month]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   const addEntry = useCallback(
     async (input: CashEntryInput) => {

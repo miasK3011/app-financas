@@ -1,12 +1,14 @@
 import { differenceInCalendarDays, isSameDay } from 'date-fns';
 
+import type { PurchaseOrigin } from '@/domain/installments/anchorInstallment';
+
 import { scoreMatch } from './scoreMatch';
 import type { Candidate, Comparable, InvoicePeriod } from './types';
 
 /** Uma Compra já gravada, com todas as suas Parcelas. */
 export type ExistingPurchase = Omit<Comparable, 'valor' | 'faturaPeriodo'> & {
   compraId: string;
-  origem: 'MANUAL' | 'CSV_IMPORT' | 'ASSINATURA';
+  origem: PurchaseOrigin;
   loteImportacaoId: string | null;
   dataCompra: Date;
   criadoEm: Date;

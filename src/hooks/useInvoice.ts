@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import {
@@ -16,6 +15,8 @@ import {
   type InvoicePurchaseRow,
   listPurchasesForInvoice,
 } from '@/repositories/purchasesRepository';
+
+import { useRefreshOnFocus } from './useRefreshOnFocus';
 
 // Todo hook aqui usa useFocusEffect, não useEffect: o React Navigation
 // mantém a tela anterior montada na pilha, então voltar de "Nova Compra"
@@ -36,11 +37,7 @@ export function useInvoice(invoiceId: string | undefined) {
     setLoading(false);
   }, [invoiceId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   const markAsPaid = useCallback(async () => {
     if (!invoiceId) return;
@@ -72,11 +69,7 @@ export function useInvoicePurchases(invoiceId: string | undefined) {
     setLoading(false);
   }, [invoiceId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { purchases, loading, refresh };
 }
@@ -96,11 +89,7 @@ export function useCardInvoices(cardId: string | undefined) {
     setLoading(false);
   }, [cardId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { invoices, loading, refresh };
 }
@@ -117,11 +106,7 @@ export function useOpenInvoicesTotal() {
     setLoading(false);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { total, loading, refresh };
 }
@@ -146,11 +131,7 @@ export function useOpenInvoicesByCard() {
     setLoading(false);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { totalsByCard, loading, refresh };
 }
@@ -166,11 +147,7 @@ export function useInvoicesDueInMonth(year: number, month: number) {
     setLoading(false);
   }, [year, month]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { invoices, loading, refresh };
 }
@@ -186,11 +163,7 @@ export function useNextInvoicePerCard() {
     setLoading(false);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return { items, loading, refresh };
 }

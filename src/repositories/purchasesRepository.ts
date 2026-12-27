@@ -18,6 +18,7 @@ import {
 import { resolveResponsibility } from '@/domain/expenseSplitting/resolveResponsibility';
 import { validateManualResponsibility } from '@/domain/expenseSplitting/validateManualResponsibility';
 import { allocateInstallmentsToInvoices } from '@/domain/installments/allocateInstallmentsToInvoices';
+import { anchorInstallment, canStartMidway } from '@/domain/installments/anchorInstallment';
 import { splitInstallments } from '@/domain/installments/splitInstallments';
 import { computeInvoiceStatus } from '@/domain/invoices/computeInvoiceStatus';
 import { subscriptionEntryKey } from '@/domain/reconciliation/entryKey';
@@ -94,8 +95,12 @@ function writeInstallments(
     parcelaAtual: compra.parcelaAtual,
     valorResponsabilidade: responsabilidadeEfetiva,
   });
-  const anchorNumero = compra.origem === 'CSV_IMPORT' ? compra.parcelaAtual : 1;
-  const allocations = allocateInstallmentsToInvoices(plan, card, compra.dataCompra, anchorNumero);
+  const allocations = allocateInstallmentsToInvoices(
+    plan,
+    card,
+    compra.dataCompra,
+    anchorInstallment(compra),
+  );
 
   for (const [index, installment] of plan.entries()) {
     const allocation = allocations[index];
@@ -170,9 +175,9 @@ export function insertPurchase(executor: DbExecutor, input: NewPurchase): Purcha
       parcelasTotal: parsed.parcelasTotal,
       // Issue #18: fora da importação CSV, a data é a da compra ORIGINAL e
       // todas as parcelas (1..N) são criadas — as já vencidas caem em
-      // faturas que nascem PAGAS (`ensureInvoice`). Só o CSV cria a partir
-      // da parcela da linha ("Parcela 4/10").
-      parcelaAtual: origem === 'CSV_IMPORT' ? parsed.parcelaAtual : 1,
+      // faturas que nascem PAGAS (`ensureInvoice`). Só CSV e banco criam a
+      // partir da parcela recebida ("Parcela 4/10").
+      parcelaAtual: canStartMidway(origem) ? parsed.parcelaAtual : 1,
       comentario: input.comentario,
       categoriaId: input.categoriaId,
       estabelecimentoId: input.estabelecimentoId,
@@ -226,7 +231,7 @@ export type CreateCardPurchaseInput = {
    * `loteImportacaoId` (FR-009); `subscriptionsRepository` passa
    * `'ASSINATURA'` + `assinaturaId` (FR-017).
    */
-  origem?: 'MANUAL' | 'CSV_IMPORT' | 'ASSINATURA';
+  origem?: Purchase['origem'];
   loteImportacaoId?: string;
   assinaturaId?: string;
   /** US12/FR-046..FR-048 — validado por `validateManualResponsibility` antes de salvar. */
@@ -542,7 +547,7 @@ export async function updatePurchase(
  * data = compra original).
  */
 function needsInstallmentNormalization(compra: Purchase): boolean {
-  return compra.origem !== 'CSV_IMPORT' && compra.parcelaAtual > 1;
+  return !canStartMidway(compra.origem) && compra.parcelaAtual > 1;
 }
 
 /**
