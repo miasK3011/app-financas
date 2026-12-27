@@ -154,6 +154,31 @@ const entradaAvulsaSchema = z.object({
   compraVinculadaId: z.string().nullable(),
 });
 
+const lancamentoExternoSchema = z.object({
+  id: z.string(),
+  fonte: z.enum(['CSV_IMPORT', 'ASSINATURA']),
+  chave: z.string(),
+  loteImportacaoId: z.string().nullable(),
+  assinaturaId: z.string().nullable(),
+  cartaoId: z.string().nullable(),
+  descricaoOriginal: z.string(),
+  valor: z.number(),
+  data: z.coerce.date(),
+  parcelaNumero: z.number(),
+  parcelasTotal: z.number(),
+  decisao: z.enum(['LIGADO', 'CRIADO', 'PENDENTE', 'IGNORADO', 'EXCLUIDO']),
+  compraId: z.string().nullable(),
+  numeroParcela: z.number().nullable(),
+  criadoEm: z.coerce.date(),
+  decididoEm: z.coerce.date().nullable(),
+});
+
+const duplicataDescartadaSchema = z.object({
+  compraAId: z.string(),
+  compraBId: z.string(),
+  criadoEm: z.coerce.date(),
+});
+
 const backupDataSchema = z.object({
   cartoes: z.array(cartaoSchema),
   faturas: z.array(faturaSchema),
@@ -172,6 +197,9 @@ const backupDataSchema = z.object({
   estabelecimentos: z.array(estabelecimentoSchema),
   padroesReconhecimento: z.array(padraoReconhecimentoSchema),
   metaConsumoIdeal: metaConsumoIdealSchema.nullable(),
+  // Feature 004 — ausentes em backups anteriores à conciliação.
+  lancamentosExternos: z.array(lancamentoExternoSchema).default([]),
+  duplicatasDescartadas: z.array(duplicataDescartadaSchema).default([]),
 });
 
 export const backupFileSchema = z.object({
@@ -183,7 +211,7 @@ export const backupFileSchema = z.object({
 export type BackupFile = z.infer<typeof backupFileSchema>;
 export type FullDataSnapshot = z.infer<typeof backupDataSchema>;
 
-/** Pura: só monta o envelope — quem lê as 17 tabelas é `backupRepository.exportAll` (T062). */
+/** Pura: só monta o envelope — quem lê as 19 tabelas é `backupRepository.exportAll` (T062). */
 export function serializeBackup(allData: FullDataSnapshot): BackupFile {
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,

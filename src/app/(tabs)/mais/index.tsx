@@ -1,10 +1,21 @@
 import { useRouter, type Href } from 'expo-router';
-import { ChevronRight, Layers, Repeat, Store, Tag, UploadCloud, Wallet } from 'lucide-react-native';
+import {
+  ChevronRight,
+  FileUp,
+  Layers,
+  ListChecks,
+  Repeat,
+  Store,
+  Tag,
+  UploadCloud,
+  Wallet,
+} from 'lucide-react-native';
 import type { ComponentType } from 'react';
 import { ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { IconAvatar } from '@/components/IconAvatar';
 import { Screen } from '@/components/Screen';
+import { useReviewCount } from '@/hooks/useReviewItems';
 
 type MenuItem = {
   href: Href;
@@ -67,6 +78,20 @@ const SECTIONS: Section[] = [
     title: 'Dados',
     items: [
       {
+        href: '/conciliacao/revisar',
+        label: 'Revisar lançamentos',
+        subtitle: 'Dúvidas das importações',
+        icon: ListChecks,
+        iconName: 'ListChecks',
+      },
+      {
+        href: '/conciliacao/importacoes',
+        label: 'Importações',
+        subtitle: 'Histórico e desfazer',
+        icon: FileUp,
+        iconName: 'FileUp',
+      },
+      {
         href: '/mais/backup',
         label: 'Backup',
         subtitle: 'Exportar e restaurar dados',
@@ -80,6 +105,7 @@ const SECTIONS: Section[] = [
 /** Mais · Main (002-central-de-compras, FR-003): itens organizados em seções. */
 export default function MaisScreen() {
   const router = useRouter();
+  const reviewCount = useReviewCount();
 
   return (
     <Screen>
@@ -114,6 +140,7 @@ export default function MaisScreen() {
                   borderColor="$border"
                   alignItems="center"
                   gap="$3"
+                  pressStyle={{ opacity: 0.6 }}
                   onPress={() => router.push(item.href)}
                 >
                   <IconAvatar icon={item.icon} iconName={item.iconName} size={38} />
@@ -125,6 +152,18 @@ export default function MaisScreen() {
                       {item.subtitle}
                     </Text>
                   </YStack>
+                  {item.href === '/conciliacao/revisar' && reviewCount > 0 && (
+                    <XStack
+                      backgroundColor="$infoBg"
+                      borderRadius={999}
+                      paddingHorizontal={9}
+                      paddingVertical={2}
+                    >
+                      <Text fontSize={12} fontWeight="700" color="$infoDark">
+                        {reviewCount}
+                      </Text>
+                    </XStack>
+                  )}
                   <ChevronRight size={16} color="#6C6C6D" />
                 </XStack>
               ))}

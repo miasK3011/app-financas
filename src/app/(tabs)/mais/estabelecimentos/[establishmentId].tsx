@@ -52,12 +52,18 @@ function LogoPreview({ logo, iconeRespaldo }: { logo: LogoState; iconeRespaldo: 
  */
 export default function EstabelecimentoDetalheScreen() {
   const router = useRouter();
-  const { establishmentId } = useLocalSearchParams<{ establishmentId: string }>();
+  // `nome` e `padrao` vêm da sugestão ao importar (feature 004).
+  const {
+    establishmentId = 'novo',
+    nome = '',
+    padrao = '',
+  } = useLocalSearchParams<{ establishmentId?: string; nome?: string; padrao?: string }>();
   const isNew = establishmentId === 'novo';
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
-  const [nomeExibicao, setNomeExibicao] = useState('');
+  const [nomeExibicao, setNomeExibicao] = useState(nome);
+  const [suggestedPattern, setSuggestedPattern] = useState(padrao);
   const [iconeRespaldo, setIconeRespaldo] = useState<string>(CATEGORY_ICON_OPTIONS[0]);
   const [dominio, setDominio] = useState('');
   const [categoriaId, setCategoriaId] = useState<string | null>(null);
@@ -125,6 +131,11 @@ export default function EstabelecimentoDetalheScreen() {
       categoriaId: categoriaId ?? undefined,
     });
     await persistLogo(establishment.id);
+    if (padrao) {
+      if (suggestedPattern.trim()) await addPattern(establishment.id, suggestedPattern.trim());
+      router.back();
+      return;
+    }
     // Fica na tela (agora em modo edição) em vez de voltar — assim dá
     // pra adicionar padrões de reconhecimento na sequência, sem
     // precisar reabrir o estabelecimento recém-criado pela lista.
@@ -192,6 +203,20 @@ export default function EstabelecimentoDetalheScreen() {
           </Text>
           <AppInput value={nomeExibicao} onChangeText={setNomeExibicao} placeholder="Ex.: iFood" />
         </YStack>
+
+        {isNew && padrao !== '' && (
+          <FormCard title="Texto que o banco usa">
+            <Text fontSize={12} color="$textTertiary">
+              Compras com este texto, novas e antigas, ganham este estabelecimento.
+            </Text>
+            <AppInput
+              value={suggestedPattern}
+              onChangeText={setSuggestedPattern}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </FormCard>
+        )}
 
         <FormCard title="Categoria">
           <Text fontSize={12} color="$textTertiary">

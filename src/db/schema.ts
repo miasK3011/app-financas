@@ -1,4 +1,12 @@
-import { integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 // Valores monetários são sempre inteiros em centavos (evita erro de ponto
 // flutuante em somas de fatura/saldo — FR-011, FR-015, SC-003). Datas são
@@ -256,3 +264,59 @@ export const entradasAvulsas = sqliteTable('entradas_avulsas', {
   data: integer('data', { mode: 'timestamp_ms' }).notNull(),
   compraVinculadaId: text('compra_vinculada_id').references(() => compras.id),
 });
+
+// ---------------------------------------------------------------------------
+// Lançamento Externo (feature 004) — cada linha de CSV ou cobrança de
+// assinatura recebida, com a decisão tomada sobre ela. Itens `PENDENTE`
+// só existem aqui: como fatura, saldo e estatísticas leem `parcelas`, eles
+// não entram em nenhum total. A ligação usa (compraId, numeroParcela), nunca
+// `parcelas.id`, porque editar a Compra recria as Parcelas.
+// ---------------------------------------------------------------------------
+export const lancamentosExternos = sqliteTable(
+  'lancamentos_externos',
+  {
+    id: text('id').primaryKey(),
+    fonte: text('fonte', { enum: ['CSV_IMPORT', 'ASSINATURA'] }).notNull(),
+    // Estável por fonte — ver domain/reconciliation/entryKey.ts.
+    chave: text('chave').notNull(),
+    loteImportacaoId: text('lote_importacao_id').references(() => lotesImportacao.id),
+    assinaturaId: text('assinatura_id').references(() => assinaturas.id),
+    // NULL = Pix.
+    cartaoId: text('cartao_id').references(() => cartoes.id),
+    descricaoOriginal: text('descricao_original').notNull(),
+    // Centavos DESTA parcela, com sinal.
+    valor: integer('valor').notNull(),
+    data: integer('data', { mode: 'timestamp_ms' }).notNull(),
+    parcelaNumero: integer('parcela_numero').notNull().default(1),
+    parcelasTotal: integer('parcelas_total').notNull().default(1),
+    decisao: text('decisao', {
+      enum: ['LIGADO', 'CRIADO', 'PENDENTE', 'IGNORADO', 'EXCLUIDO'],
+    }).notNull(),
+    compraId: text('compra_id').references(() => compras.id),
+    numeroParcela: integer('numero_parcela'),
+    criadoEm: integer('criado_em', { mode: 'timestamp_ms' }).notNull(),
+    decididoEm: integer('decidido_em', { mode: 'timestamp_ms' }),
+  },
+  (t) => [
+    uniqueIndex('lancamentos_externos_fonte_chave_unique').on(t.fonte, t.chave),
+    index('lancamentos_externos_compra_idx').on(t.compraId),
+    index('lancamentos_externos_lote_idx').on(t.loteImportacaoId),
+    index('lancamentos_externos_decisao_idx').on(t.decisao),
+  ],
+);
+
+// Pares que o usuário já disse que NÃO são a mesma compra (feature 004).
+// Sempre com compraAId < compraBId.
+export const duplicatasDescartadas = sqliteTable(
+  'duplicatas_descartadas',
+  {
+    compraAId: text('compra_a_id')
+      .notNull()
+      .references(() => compras.id),
+    compraBId: text('compra_b_id')
+      .notNull()
+      .references(() => compras.id),
+    criadoEm: integer('criado_em', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.compraAId, t.compraBId] })],
+);

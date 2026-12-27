@@ -1,6 +1,7 @@
 import { matchEstablishment } from '@/domain/establishmentMatching/matchEstablishment';
 import { reevaluateUnassignedTransactions } from '@/domain/establishmentMatching/reevaluateUnassignedTransactions';
 import { suggestInitialPattern } from '@/domain/establishmentMatching/suggestInitialPattern';
+import { suggestLearnablePattern } from '@/domain/establishmentMatching/suggestLearnablePattern';
 
 describe('matchEstablishment', () => {
   it('returns null when no pattern matches', () => {
@@ -73,5 +74,29 @@ describe('suggestInitialPattern', () => {
 
   it('trims residual trailing punctuation', () => {
     expect(suggestInitialPattern('Padaria Central -')).toBe('PADARIA CENTRAL');
+  });
+});
+
+describe('suggestLearnablePattern (feature 004)', () => {
+  it.each([
+    ['PG *PADARIA DO ZE', 'PADARIA DO ZE'],
+    ['PG *PADARIA AURORA', 'PADARIA AURORA'],
+    ['UBER *38220SP', 'UBER'],
+    ['Farmácia São João - ', 'Farmácia São João'],
+    ['MP *LOJA', null],
+    ['PG *', null],
+    ['MERCADO', null],
+  ])('%s → %s', (original, expected) => {
+    expect(suggestLearnablePattern(original)).toBe(expected);
+  });
+
+  it('always suggests text that matches the original name', () => {
+    const original = 'PG *Café Aurora 12';
+    const texto = suggestLearnablePattern(original)!;
+    expect(
+      matchEstablishment(original, [
+        { estabelecimentoId: 'e1', texto, estabelecimentoCriadoEm: new Date(2026, 0, 1) },
+      ]),
+    ).toBe('e1');
   });
 });

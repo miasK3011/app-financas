@@ -1,5 +1,8 @@
 # Contrato: `domain/subscriptions`
 
+> **Atualizado pela feature 004**: A geração passou a comparar cada cobrança com o que já existe, e uma cobrança excluída não volta no mesmo mês.
+> Ver [importação e revisão](../../004-open-finance-conciliacao/contracts/import-and-review.md).
+
 ## `pendingChargesFor(subscriptions: Assinatura[], existingGenerated: { assinaturaId: string; year: number; month: number }[], today: Date): PendingCharge[]`
 
 `PendingCharge = { assinaturaId: string; year: number; month: number; chargeDate: Date }`

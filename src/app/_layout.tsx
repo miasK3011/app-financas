@@ -115,13 +115,24 @@ export default function RootLayout() {
             <Stack.Screen name="nova-compra/categoria" options={{ presentation: 'modal' }} />
             <Stack.Screen name="nova-compra/estabelecimento" options={{ presentation: 'modal' }} />
             <Stack.Screen name="nova-compra/divisao-manual" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="nova-compra/divisao-vinculada" options={{ presentation: 'modal' }} />
+            <Stack.Screen
+              name="nova-compra/divisao-vinculada"
+              options={{ presentation: 'modal' }}
+            />
             <Stack.Screen name="compra/[compraId]" />
             <Stack.Screen name="cartao/[cardId]/index" />
             <Stack.Screen name="cartao/[cardId]/editar" />
             <Stack.Screen name="cartao/[cardId]/fatura/[invoiceId]" />
             <Stack.Screen name="cartao/importar-csv/index" />
             <Stack.Screen name="cartao/importar-csv/resultado" />
+            {/* Raiz: abertas pela importação (Cartões) e por Mais. */}
+            <Stack.Screen name="conciliacao/revisar" />
+            <Stack.Screen name="conciliacao/importacoes" />
+            <Stack.Screen name="conciliacao/duplicatas" />
+            <Stack.Screen
+              name="conciliacao/novo-estabelecimento"
+              options={{ presentation: 'modal' }}
+            />
             <Stack.Screen name="renda/index" />
             <Stack.Screen name="renda/nova-entrada" options={{ presentation: 'modal' }} />
           </Stack>

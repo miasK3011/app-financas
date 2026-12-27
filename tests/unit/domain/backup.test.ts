@@ -23,6 +23,8 @@ const emptySnapshot: FullDataSnapshot = {
   estabelecimentos: [],
   padroesReconhecimento: [],
   metaConsumoIdeal: null,
+  lancamentosExternos: [],
+  duplicatasDescartadas: [],
 };
 
 describe('validateBackupFile', () => {
@@ -56,6 +58,41 @@ describe('validateBackupFile', () => {
     if (result.valid) {
       expect(result.file.data.cartoes[0].criadoEm).toBeInstanceOf(Date);
     }
+  });
+
+  it('keeps reconciliation decisions, and accepts backups made before them (feature 004)', () => {
+    const snapshot: FullDataSnapshot = {
+      ...emptySnapshot,
+      lancamentosExternos: [
+        {
+          id: 'l1',
+          fonte: 'CSV_IMPORT',
+          chave: 'card|2026-09-05|800|1/1|café|1',
+          loteImportacaoId: 'lote-1',
+          assinaturaId: null,
+          cartaoId: 'card',
+          descricaoOriginal: 'Café',
+          valor: 800,
+          data: new Date('2026-09-05'),
+          parcelaNumero: 1,
+          parcelasTotal: 1,
+          decisao: 'PENDENTE',
+          compraId: null,
+          numeroParcela: null,
+          criadoEm: new Date('2026-09-06'),
+          decididoEm: null,
+        },
+      ],
+      duplicatasDescartadas: [{ compraAId: 'a', compraBId: 'b', criadoEm: new Date('2026-09-06') }],
+    };
+    const file = JSON.parse(JSON.stringify(serializeBackup(snapshot)));
+    const result = validateBackupFile(file);
+    expect(result.valid && result.file.data).toEqual(snapshot);
+
+    delete file.data.lancamentosExternos;
+    delete file.data.duplicatasDescartadas;
+    const legacy = validateBackupFile(file);
+    expect(legacy.valid && legacy.file.data).toEqual(emptySnapshot);
   });
 
   it('accepts a backup made before establishments had a category, defaulting it to null', () => {
