@@ -5,25 +5,26 @@
 ```ts
 // csvImportRepository
 type ImportCsvResult = {
-  loteId: string;
+  loteId: string | null; // null = nada novo, nenhum lote criado
   totalLinhas: number;
   criadas: number;
   reconhecidas: number; // ligadas agora ou já conhecidas
   emDuvida: number;
   ignoradas: number; // linhas inválidas + itens ignorados ou excluídos antes
   skipped: SkippedRow[];
+  lojasSemCadastro: { nome: string; compras: number }[];
 };
 
 // externalEntriesRepository
 listReviewItems(): Promise<ReviewItem[]>; // lançamento + candidatas recalculadas na hora
 countReviewItems(): Promise<number>;
-resolveAsSame(entryId: string, compraId: string, numeroParcela: number): Promise<void>;
+resolveAsSame(entryId: string, compraId: string, numeroParcela: number, opts?: { usarValorDaFatura?: boolean }): Promise<void>;
 resolveAsDifferent(entryId: string): Promise<void>;
 ignoreEntry(entryId: string): Promise<void>;
 listImportBatches(): Promise<ImportBatch[]>;
-previewUndo(loteId: string): Promise<UndoPlan>;
+previewUndo(loteId: string): Promise<UndoPreview>; // plano + dados das compras alteradas
 undoImport(loteId: string, mode: 'REMOVER_TUDO' | 'MANTER_ALTERADAS'): Promise<void>;
-listExistingDuplicates(): Promise<DuplicatePair[]>;
+listExistingDuplicates(): Promise<DuplicateOffer[]>; // a mais completa primeiro
 mergeDuplicates(keepId: string, removeId: string): Promise<void>;
 dismissDuplicate(aId: string, bId: string): Promise<void>;
 
@@ -38,6 +39,14 @@ countPurchasesForPattern(texto: string): Promise<number>; // compras antigas que
 - `generatePendingCharges` roda uma vez por vez; uma segunda chamada espera a primeira.
 - `mergeDuplicates` move os reembolsos para a compra mantida e recalcula a divisão. O restante da
   outra é descartado, e a tela mostra isso antes de confirmar.
+- `usarValorDaFatura` só vale para cobrança de assinatura à vista: corrige aquela compra, nunca a
+  assinatura.
+- `resolveAsDifferent` descarta os pares com as candidatas mostradas, para "Possíveis duplicatas" não
+  repetir a pergunta.
+- **Faturas fora de ordem**: uma compra importada na parcela 5/10 também é candidata para as parcelas
+  1 a 4, que ainda não existem. Ao ligar a 4/10, a compra passa a começar nela, com a data dessa
+  linha. Desfazer essa importação devolve o tamanho anterior.
+- Linha com valor zero ou parcela inválida entra em `skipped`; as demais são importadas.
 
 ## Telas
 

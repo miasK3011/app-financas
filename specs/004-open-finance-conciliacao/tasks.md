@@ -38,13 +38,13 @@
 
 **Independent Test**: quickstart, cenários 1 a 7.
 
-- [ ] T011 [US1] Separar de `createCardPurchase` e `createPixPurchase` uma inserção síncrona que recebe a transação, com estabelecimento, categoria e tags já resolvidos, em `src/repositories/purchasesRepository.ts`
-- [ ] T012 [US1] Criar em `src/repositories/externalEntriesRepository.ts` a leitura de candidatas por cartão ou Pix, das chaves conhecidas e a gravação de decisões dentro de uma transação
-- [ ] T013 [US1] Reescrever `importCsv` em `src/repositories/csvImportRepository.ts`: conciliar e gravar tudo numa transação, devolver o novo `ImportCsvResult` e não criar lote quando não houver novidade
-- [ ] T014 [US1] Fazer `generatePendingCharges` em `src/repositories/subscriptionsRepository.ts` conciliar cada cobrança, preencher `compras.assinaturaId` ao ligar e rodar uma chamada por vez
-- [ ] T015 [US1] Tratar `lancamentos_externos` e `duplicatas_descartadas` em `deletePurchase` (`src/repositories/purchasesRepository.ts`) e `deleteCard` (`src/repositories/cardsRepository.ts`), conforme `data-model.md`
-- [ ] T016 [P] [US1] Usar `assinaturaId` no lugar de `origem` em `src/domain/statistics/subscriptionsShare.ts`, `src/domain/statistics/types.ts` e `src/repositories/statisticsRepository.ts`, com teste em `tests/unit/domain/statistics.test.ts`
-- [ ] T017 [US1] Atualizar o texto ao excluir cobrança de assinatura em `src/app/compra/[compraId].tsx`
+- [X] T011 [US1] Separar de `createCardPurchase` e `createPixPurchase` uma inserção síncrona que recebe a transação, com estabelecimento, categoria e tags já resolvidos, em `src/repositories/purchasesRepository.ts`
+- [X] T012 [US1] Criar em `src/repositories/externalEntriesRepository.ts` a leitura de candidatas por cartão ou Pix, das chaves conhecidas e a gravação de decisões dentro de uma transação
+- [X] T013 [US1] Reescrever `importCsv` em `src/repositories/csvImportRepository.ts`: conciliar e gravar tudo numa transação, devolver o novo `ImportCsvResult` e não criar lote quando não houver novidade
+- [X] T014 [US1] Fazer `generatePendingCharges` em `src/repositories/subscriptionsRepository.ts` conciliar cada cobrança, preencher `compras.assinaturaId` ao ligar e rodar uma chamada por vez
+- [X] T015 [US1] Tratar `lancamentos_externos` e `duplicatas_descartadas` em `deletePurchase` (`src/repositories/purchasesRepository.ts`) e `deleteCard` (`src/repositories/cardsRepository.ts`), conforme `data-model.md`
+- [X] T016 [P] [US1] Usar `assinaturaId` no lugar de `origem` em `src/domain/statistics/subscriptionsShare.ts`, `src/domain/statistics/types.ts` e `src/repositories/statisticsRepository.ts`, com teste em `tests/unit/domain/statistics.test.ts`
+- [X] T017 [US1] Atualizar o texto ao excluir cobrança de assinatura em `src/app/compra/[compraId].tsx`
 
 **Checkpoint**: issue #12 corrigida. Não publicar sem a Phase 4: itens em dúvida ficariam invisíveis.
 
@@ -57,20 +57,20 @@
 - [X] T018 [P] [US2] Criar `planUndo` em `src/domain/reconciliation/planUndo.ts` com testes em `tests/unit/domain/reconciliation.test.ts`
 - [X] T019 [P] [US2] Criar `findExistingDuplicates` em `src/domain/reconciliation/findExistingDuplicates.ts` com testes em `tests/unit/domain/reconciliation.test.ts`
 - [X] T020 [P] [US2] Criar `suggestLearnablePattern` em `src/domain/establishmentMatching/suggestLearnablePattern.ts` com testes em `tests/unit/domain/establishmentMatching.test.ts`
-- [ ] T021 [US2] Montar a prévia HTML de Resultado, Revisar, Importações e Possíveis duplicatas em `design/conciliacao/preview.html` e obter aprovação do usuário
-- [ ] T022 [US2] Adicionar revisão, desfazer e duplicatas em `src/repositories/externalEntriesRepository.ts`, cada ação numa transação
-- [ ] T023 [US2] Adicionar `countPurchasesForPattern` e incluir `descricaoOriginal` na associação de compras antigas em `src/repositories/establishmentsRepository.ts`, respeitando `estabelecimentoManual`
-- [ ] T024 [US2] Mostrar novas, reconhecidas, em dúvida, ignoradas e lojas sem cadastro em `src/app/cartao/importar-csv/resultado.tsx`
-- [ ] T025 [US2] Criar `src/hooks/useReviewItems.ts` e a tela `src/app/conciliacao/revisar.tsx`, com a oferta de reconhecer o nome após "É a mesma"
-- [ ] T026 [US2] Criar `src/app/conciliacao/importacoes.tsx`, com desfazer e aviso das compras alteradas
-- [ ] T027 [US2] Criar `src/app/conciliacao/duplicatas.tsx`
-- [ ] T028 [US2] Registrar as rotas em `src/app/_layout.tsx` e os itens com contagem em `src/app/(tabs)/mais/index.tsx`
+- [X] T021 [US2] Montar a prévia HTML de Resultado, Revisar, Importações e Possíveis duplicatas em `design/conciliacao/preview.html` e obter aprovação do usuário
+- [X] T022 [US2] Adicionar revisão, desfazer e duplicatas em `src/repositories/externalEntriesRepository.ts`, cada ação numa transação
+- [X] T023 [US2] Adicionar `countPurchasesForPattern` e incluir `descricaoOriginal` na associação de compras antigas em `src/repositories/establishmentsRepository.ts`, respeitando `estabelecimentoManual`
+- [X] T024 [US2] Mostrar novas, reconhecidas, em dúvida, ignoradas e lojas sem cadastro em `src/app/cartao/importar-csv/resultado.tsx`
+- [X] T025 [US2] Criar `src/hooks/useReviewItems.ts` e a tela `src/app/conciliacao/revisar.tsx`, com a oferta de reconhecer o nome após "É a mesma"
+- [X] T026 [US2] Criar `src/app/conciliacao/importacoes.tsx`, com desfazer e aviso das compras alteradas
+- [X] T027 [US2] Criar `src/app/conciliacao/duplicatas.tsx`
+- [X] T028 [US2] Registrar as rotas em `src/app/_layout.tsx` e os itens com contagem em `src/app/(tabs)/mais/index.tsx`
 
 ## Phase 5: Polish
 
-- [ ] T029 Medir a importação de 200 linhas contra 5.000 parcelas em `tests/unit/domain/reconciliation.test.ts` e no aparelho (meta: 2 s)
+- [ ] T029 (parte automática feita em `tests/unit/repositories/reconciliation.test.ts`; falta o aparelho) Medir a importação de 200 linhas contra 5.000 parcelas em `tests/unit/domain/reconciliation.test.ts` e no aparelho (meta: 2 s)
 - [ ] T030 Validar no aparelho os 16 cenários de `specs/004-open-finance-conciliacao/quickstart.md`
-- [ ] T031 [P] Anotar nas specs 001 (`contracts/csv-import.md`, `contracts/subscriptions.md`) que a feature 004 mudou a importação e a geração de cobranças
+- [X] T031 [P] Anotar nas specs 001 (`contracts/csv-import.md`, `contracts/subscriptions.md`) que a feature 004 mudou a importação e a geração de cobranças
 
 ## Dependencies
 

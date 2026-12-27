@@ -24,6 +24,7 @@ export type ParcelaComCompra = {
     id: string;
     descricao: string;
     categoriaId: string | null;
-    origem: 'MANUAL' | 'CSV_IMPORT' | 'ASSINATURA';
+    /** Preenchido em toda cobrança de assinatura, inclusive a que veio do CSV. */
+    assinaturaId: string | null;
   };
 };

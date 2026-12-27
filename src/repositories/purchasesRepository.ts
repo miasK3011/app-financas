@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 
 import { db } from '@/db/client';
@@ -7,9 +7,11 @@ import {
   categorias,
   compraTags,
   compras,
+  duplicatasDescartadas,
   entradasAvulsas,
   estabelecimentos,
   faturas,
+  lancamentosExternos,
   parcelas,
   tags,
 } from '@/db/schema';
@@ -18,6 +20,7 @@ import { validateManualResponsibility } from '@/domain/expenseSplitting/validate
 import { allocateInstallmentsToInvoices } from '@/domain/installments/allocateInstallmentsToInvoices';
 import { splitInstallments } from '@/domain/installments/splitInstallments';
 import { computeInvoiceStatus } from '@/domain/invoices/computeInvoiceStatus';
+import { subscriptionEntryKey } from '@/domain/reconciliation/entryKey';
 import type { ForecastRow, PurchaseListRow } from '@/domain/purchasesOverview/types';
 import { purchaseSchema } from '@/domain/shared/purchaseSchema';
 import { resolvePeriod } from '@/domain/statistics/resolvePeriod';
@@ -42,9 +45,14 @@ export type Purchase = typeof compras.$inferSelect;
  * Compra — todas as Parcelas herdam via `compraId`, nunca por parcela.
  */
 async function attachTagsToCompra(compraId: string, tagNomes: string[] | undefined): Promise<void> {
-  if (!tagNomes || tagNomes.length === 0) return;
-  const tags = await Promise.all(tagNomes.map((nome) => findOrCreateTag(nome)));
-  await db.insert(compraTags).values(tags.map((tag) => ({ compraId, tagId: tag.id })));
+  const tagIds = await resolveTagIds(tagNomes);
+  if (tagIds.length === 0) return;
+  await db.insert(compraTags).values(tagIds.map((tagId) => ({ compraId, tagId })));
+}
+
+async function resolveTagIds(tagNomes: string[] | undefined): Promise<string[]> {
+  const found = await Promise.all((tagNomes ?? []).map((nome) => findOrCreateTag(nome)));
+  return found.map((tag) => tag.id);
 }
 
 /**
@@ -106,6 +114,97 @@ function writeInstallments(
   }
 }
 
+export type NewPurchase = {
+  descricao: string;
+  valorTotalOriginal: number;
+  dataCompra: Date;
+  /** `null` = Pix. */
+  card: typeof cartoes.$inferSelect | null;
+  parcelasTotal?: number;
+  parcelaAtual?: number;
+  comentario?: string;
+  categoriaId?: string | null;
+  estabelecimentoId?: string | null;
+  estabelecimentoManual?: boolean;
+  valorResponsabilidade?: number;
+  motivo?: string;
+  responsavel?: string;
+  origem?: Purchase['origem'];
+  assinaturaId?: string | null;
+  loteImportacaoId?: string | null;
+  tagIds?: string[];
+};
+
+/**
+ * Grava Compra, Parcelas e tags dentro da transação recebida — o único
+ * caminho de criação, usado pelo cadastro, pela importação e pelas
+ * assinaturas. Estabelecimento, categoria e tags já chegam resolvidos,
+ * porque a transação do expo-sqlite é síncrona.
+ */
+export function insertPurchase(executor: DbExecutor, input: NewPurchase): Purchase {
+  const { card } = input;
+  const origem = input.origem ?? 'MANUAL';
+  const parsed = purchaseSchema.parse({
+    descricao: input.descricao,
+    valorTotalOriginal: input.valorTotalOriginal,
+    dataCompra: input.dataCompra,
+    formaPagamento: card ? 'CARTAO' : 'PIX',
+    cartaoId: card?.id,
+    parcelasTotal: input.parcelasTotal ?? 1,
+    parcelaAtual: input.parcelaAtual ?? 1,
+  });
+  if (input.valorResponsabilidade !== undefined) {
+    validateManualResponsibility(input.valorResponsabilidade, parsed.valorTotalOriginal);
+  }
+  const valorResponsabilidade = input.valorResponsabilidade ?? null;
+
+  const inserted = executor
+    .insert(compras)
+    .values({
+      id: randomUUID(),
+      descricao: parsed.descricao,
+      valorTotalOriginal: parsed.valorTotalOriginal,
+      dataCompra: parsed.dataCompra,
+      formaPagamento: parsed.formaPagamento,
+      cartaoId: card?.id ?? null,
+      parcelasTotal: parsed.parcelasTotal,
+      // Issue #18: fora da importação CSV, a data é a da compra ORIGINAL e
+      // todas as parcelas (1..N) são criadas — as já vencidas caem em
+      // faturas que nascem PAGAS (`ensureInvoice`). Só o CSV cria a partir
+      // da parcela da linha ("Parcela 4/10").
+      parcelaAtual: origem === 'CSV_IMPORT' ? parsed.parcelaAtual : 1,
+      comentario: input.comentario,
+      categoriaId: input.categoriaId,
+      estabelecimentoId: input.estabelecimentoId,
+      estabelecimentoManual: input.estabelecimentoManual ?? false,
+      origem,
+      loteImportacaoId: input.loteImportacaoId,
+      assinaturaId: input.assinaturaId,
+      valorResponsabilidade,
+      motivo: input.motivo,
+      responsavel: input.responsavel,
+      criadoEm: new Date(),
+    })
+    .returning()
+    .get();
+  writeInstallments(
+    executor,
+    inserted,
+    card,
+    resolveResponsibility(
+      { valorTotalOriginal: parsed.valorTotalOriginal, valorResponsabilidade },
+      [],
+    ),
+  );
+  if (input.tagIds && input.tagIds.length > 0) {
+    executor
+      .insert(compraTags)
+      .values(input.tagIds.map((tagId) => ({ compraId: inserted.id, tagId })))
+      .run();
+  }
+  return inserted;
+}
+
 export type CreateCardPurchaseInput = {
   descricao: string;
   valorTotalOriginal: number;
@@ -143,82 +242,33 @@ export type CreateCardPurchaseInput = {
  * (`writeInstallments`) numa única transação.
  */
 export async function createCardPurchase(input: CreateCardPurchaseInput): Promise<Purchase> {
-  const parsed = purchaseSchema.parse({
-    descricao: input.descricao,
-    valorTotalOriginal: input.valorTotalOriginal,
-    dataCompra: input.dataCompra,
-    formaPagamento: 'CARTAO',
-    cartaoId: input.cartaoId,
-    parcelasTotal: input.parcelasTotal ?? 1,
-    parcelaAtual: input.parcelaAtual ?? 1,
-  });
-
-  const [card] = await db.select().from(cartoes).where(eq(cartoes.id, parsed.cartaoId!));
+  const [card] = await db.select().from(cartoes).where(eq(cartoes.id, input.cartaoId));
   if (!card) {
     throw new Error(`Cartão ${input.cartaoId} não encontrado`);
   }
+  return createPurchase({ ...input, card });
+}
 
-  if (input.valorResponsabilidade !== undefined) {
-    validateManualResponsibility(input.valorResponsabilidade, parsed.valorTotalOriginal);
-  }
-  const responsabilidadeEfetiva = resolveResponsibility(
-    {
-      valorTotalOriginal: parsed.valorTotalOriginal,
-      valorResponsabilidade: input.valorResponsabilidade ?? null,
-    },
-    [],
-  );
-
-  const origem = input.origem ?? 'MANUAL';
-  // Issue #18: fora da importação CSV, a data é a da compra ORIGINAL e
-  // todas as parcelas (1..N) são criadas — as já vencidas caem em
-  // faturas que nascem PAGAS (`ensureInvoice`). Só o CSV cria a partir
-  // da parcela da linha ("Parcela 4/10"), para não duplicar parcelas que
-  // outras importações (meses anteriores) já trouxeram.
-  const parcelaAtual = origem === 'CSV_IMPORT' ? parsed.parcelaAtual : 1;
-
+/** Resolve estabelecimento, categoria e tags antes de abrir a transação. */
+async function createPurchase({
+  tagNomes,
+  ...input
+}: NewPurchase & { tagNomes?: string[]; estabelecimentoId?: string }): Promise<Purchase> {
   const estabelecimentoId =
-    input.estabelecimentoId ??
-    (await matchEstablishmentForDescription(parsed.descricao)) ??
-    undefined;
+    input.estabelecimentoId ?? (await matchEstablishmentForDescription(input.descricao));
   // Sem Categoria explícita, herda a do Estabelecimento (manual ou casado).
-  const categoriaId =
-    input.categoriaId ?? (await getEstablishmentCategoryId(estabelecimentoId)) ?? undefined;
+  const categoriaId = input.categoriaId ?? (await getEstablishmentCategoryId(estabelecimentoId));
+  const tagIds = await resolveTagIds(tagNomes);
 
-  const compraId = randomUUID();
-  const purchase = db.transaction((tx) => {
-    const inserted = tx
-      .insert(compras)
-      .values({
-        id: compraId,
-        descricao: parsed.descricao,
-        valorTotalOriginal: parsed.valorTotalOriginal,
-        dataCompra: parsed.dataCompra,
-        formaPagamento: 'CARTAO',
-        cartaoId: card.id,
-        parcelasTotal: parsed.parcelasTotal,
-        parcelaAtual,
-        comentario: input.comentario,
-        categoriaId,
-        estabelecimentoId,
-        estabelecimentoManual: input.estabelecimentoId !== undefined,
-        origem,
-        loteImportacaoId: input.loteImportacaoId,
-        assinaturaId: input.assinaturaId,
-        valorResponsabilidade: input.valorResponsabilidade ?? null,
-        motivo: input.motivo,
-        responsavel: input.responsavel,
-        criadoEm: new Date(),
-      })
-      .returning()
-      .get();
-    writeInstallments(tx, inserted, card, responsabilidadeEfetiva);
-    return inserted;
-  });
-
-  await attachTagsToCompra(compraId, input.tagNomes);
-
-  return purchase;
+  return db.transaction((tx) =>
+    insertPurchase(tx, {
+      ...input,
+      estabelecimentoId,
+      estabelecimentoManual: input.estabelecimentoId !== undefined,
+      categoriaId,
+      tagIds,
+    }),
+  );
 }
 
 export type CreatePixPurchaseInput = {
@@ -244,67 +294,7 @@ export type CreatePixPurchaseInput = {
  * `writeInstallments`.
  */
 export async function createPixPurchase(input: CreatePixPurchaseInput): Promise<Purchase> {
-  const parsed = purchaseSchema.parse({
-    descricao: input.descricao,
-    valorTotalOriginal: input.valorTotalOriginal,
-    dataCompra: input.dataCompra,
-    formaPagamento: 'PIX',
-    parcelasTotal: 1,
-    parcelaAtual: 1,
-  });
-
-  if (input.valorResponsabilidade !== undefined) {
-    validateManualResponsibility(input.valorResponsabilidade, parsed.valorTotalOriginal);
-  }
-  const responsabilidadeEfetiva = resolveResponsibility(
-    {
-      valorTotalOriginal: parsed.valorTotalOriginal,
-      valorResponsabilidade: input.valorResponsabilidade ?? null,
-    },
-    [],
-  );
-
-  const estabelecimentoId =
-    input.estabelecimentoId ??
-    (await matchEstablishmentForDescription(parsed.descricao)) ??
-    undefined;
-  // Sem Categoria explícita, herda a do Estabelecimento (manual ou casado).
-  const categoriaId =
-    input.categoriaId ?? (await getEstablishmentCategoryId(estabelecimentoId)) ?? undefined;
-
-  const compraId = randomUUID();
-  const purchase = db.transaction((tx) => {
-    const inserted = tx
-      .insert(compras)
-      .values({
-        id: compraId,
-        descricao: parsed.descricao,
-        valorTotalOriginal: parsed.valorTotalOriginal,
-        dataCompra: parsed.dataCompra,
-        formaPagamento: 'PIX',
-        cartaoId: null,
-        parcelasTotal: 1,
-        parcelaAtual: 1,
-        comentario: input.comentario,
-        categoriaId,
-        estabelecimentoId,
-        estabelecimentoManual: input.estabelecimentoId !== undefined,
-        origem: input.origem ?? 'MANUAL',
-        assinaturaId: input.assinaturaId,
-        valorResponsabilidade: input.valorResponsabilidade ?? null,
-        motivo: input.motivo,
-        responsavel: input.responsavel,
-        criadoEm: new Date(),
-      })
-      .returning()
-      .get();
-    writeInstallments(tx, inserted, null, responsabilidadeEfetiva);
-    return inserted;
-  });
-
-  await attachTagsToCompra(compraId, input.tagNomes);
-
-  return purchase;
+  return createPurchase({ ...input, card: null });
 }
 
 /**
@@ -565,52 +555,54 @@ export async function rebuildInstallments(
   compraId: string,
   today: Date = new Date(),
 ): Promise<void> {
-  const compra = await getPurchase(compraId);
+  db.transaction((tx) => rebuildInstallmentsIn(tx, compraId, today));
+}
+
+/** `rebuildInstallments` dentro de uma transação já aberta. */
+export function rebuildInstallmentsIn(
+  tx: DbExecutor,
+  compraId: string,
+  today: Date = new Date(),
+): void {
+  const compra = tx.select().from(compras).where(eq(compras.id, compraId)).get();
   if (!compra) return;
 
-  const entradasVinculadas = await listEntradasVinculadas(compraId);
-  const responsabilidadeEfetiva = resolveResponsibility(
-    {
-      valorTotalOriginal: compra.valorTotalOriginal,
-      valorResponsabilidade: compra.valorResponsabilidade,
-    },
-    entradasVinculadas,
+  const responsabilidadeEfetiva = effectiveResponsibility(tx, compra);
+  const normalized = needsInstallmentNormalization(compra)
+    ? { ...compra, parcelaAtual: 1 }
+    : compra;
+  if (normalized !== compra) {
+    tx.update(compras).set({ parcelaAtual: 1 }).where(eq(compras.id, compraId)).run();
+  }
+
+  const affectedCardIds = listCardsOfInstallments(tx, compraId);
+  const card =
+    normalized.formaPagamento === 'CARTAO' && normalized.cartaoId
+      ? tx.select().from(cartoes).where(eq(cartoes.id, normalized.cartaoId)).get()
+      : undefined;
+  if (normalized.formaPagamento === 'CARTAO' && !card) {
+    throw new Error(`Cartão ${normalized.cartaoId} não encontrado`);
+  }
+  if (card) affectedCardIds.add(card.id);
+
+  tx.delete(parcelas).where(eq(parcelas.compraId, compraId)).run();
+  writeInstallments(tx, normalized, card ?? null, responsabilidadeEfetiva, today);
+
+  for (const cardId of affectedCardIds) {
+    deleteEmptyUnpaidInvoices(tx, cardId);
+  }
+}
+
+function listCardsOfInstallments(executor: DbExecutor, compraId: string): Set<string> {
+  return new Set(
+    executor
+      .select({ cartaoId: faturas.cartaoId })
+      .from(parcelas)
+      .innerJoin(faturas, eq(parcelas.faturaId, faturas.id))
+      .where(eq(parcelas.compraId, compraId))
+      .all()
+      .map((row) => row.cartaoId),
   );
-
-  db.transaction((tx) => {
-    const normalized = needsInstallmentNormalization(compra)
-      ? { ...compra, parcelaAtual: 1 }
-      : compra;
-    if (normalized !== compra) {
-      tx.update(compras).set({ parcelaAtual: 1 }).where(eq(compras.id, compraId)).run();
-    }
-
-    const affectedCardIds = new Set(
-      tx
-        .select({ cartaoId: faturas.cartaoId })
-        .from(parcelas)
-        .innerJoin(faturas, eq(parcelas.faturaId, faturas.id))
-        .where(eq(parcelas.compraId, compraId))
-        .all()
-        .map((row) => row.cartaoId),
-    );
-
-    const card =
-      normalized.formaPagamento === 'CARTAO' && normalized.cartaoId
-        ? tx.select().from(cartoes).where(eq(cartoes.id, normalized.cartaoId)).get()
-        : undefined;
-    if (normalized.formaPagamento === 'CARTAO' && !card) {
-      throw new Error(`Cartão ${normalized.cartaoId} não encontrado`);
-    }
-    if (card) affectedCardIds.add(card.id);
-
-    tx.delete(parcelas).where(eq(parcelas.compraId, compraId)).run();
-    writeInstallments(tx, normalized, card ?? null, responsabilidadeEfetiva, today);
-
-    for (const cardId of affectedCardIds) {
-      deleteEmptyUnpaidInvoices(tx, cardId);
-    }
-  });
 }
 
 /**
@@ -620,35 +612,93 @@ export async function rebuildInstallments(
  */
 export async function deletePurchase(compraId: string): Promise<void> {
   db.transaction((tx) => {
-    const affectedCardIds = new Set(
-      tx
-        .select({ cartaoId: faturas.cartaoId })
-        .from(parcelas)
-        .innerJoin(faturas, eq(parcelas.faturaId, faturas.id))
-        .where(eq(parcelas.compraId, compraId))
-        .all()
-        .map((row) => row.cartaoId),
-    );
-
-    tx.update(entradasAvulsas)
-      .set({ compraVinculadaId: null })
-      .where(eq(entradasAvulsas.compraVinculadaId, compraId))
-      .run();
-    tx.delete(compraTags).where(eq(compraTags.compraId, compraId)).run();
-    tx.delete(parcelas).where(eq(parcelas.compraId, compraId)).run();
-    tx.delete(compras).where(eq(compras.id, compraId)).run();
-
-    for (const cardId of affectedCardIds) {
-      deleteEmptyUnpaidInvoices(tx, cardId);
-    }
+    markEntriesAsDeleted(tx, compraId);
+    deletePurchaseRows(tx, compraId);
   });
 }
 
-async function listEntradasVinculadas(compraId: string): Promise<{ valor: number }[]> {
-  return db
+/**
+ * Feature 004: lembra que o usuário excluiu esta Compra, para importar o
+ * arquivo de novo ou abrir o app não trazê-la de volta. Cobrança de
+ * assinatura anterior à conciliação ainda não tem lançamento: cria um.
+ */
+function markEntriesAsDeleted(tx: DbExecutor, compraId: string): void {
+  ensureSubscriptionEntry(tx, compraId);
+  tx.update(lancamentosExternos)
+    .set({ decisao: 'EXCLUIDO', compraId: null, numeroParcela: null, decididoEm: new Date() })
+    .where(eq(lancamentosExternos.compraId, compraId))
+    .run();
+}
+
+/** Dá um lançamento à cobrança de assinatura criada antes da feature 004. */
+export function ensureSubscriptionEntry(tx: DbExecutor, compraId: string): void {
+  const compra = tx.select().from(compras).where(eq(compras.id, compraId)).get();
+  if (!compra || compra.origem !== 'ASSINATURA' || !compra.assinaturaId) return;
+  const existing = tx
+    .select({ id: lancamentosExternos.id })
+    .from(lancamentosExternos)
+    .where(
+      and(eq(lancamentosExternos.compraId, compraId), eq(lancamentosExternos.fonte, 'ASSINATURA')),
+    )
+    .get();
+  if (existing) return;
+
+  tx.insert(lancamentosExternos)
+    .values({
+      id: randomUUID(),
+      fonte: 'ASSINATURA',
+      chave: subscriptionEntryKey(
+        compra.assinaturaId,
+        compra.dataCompra.getFullYear(),
+        compra.dataCompra.getMonth() + 1,
+      ),
+      assinaturaId: compra.assinaturaId,
+      cartaoId: compra.cartaoId,
+      descricaoOriginal: compra.descricao,
+      valor: compra.valorTotalOriginal,
+      data: compra.dataCompra,
+      decisao: 'CRIADO',
+      compraId,
+      numeroParcela: 1,
+      criadoEm: new Date(),
+      decididoEm: new Date(),
+    })
+    .onConflictDoNothing()
+    .run();
+}
+
+/** Apaga a Compra e o que depende dela; quem chama cuida dos lançamentos externos. */
+export function deletePurchaseRows(tx: DbExecutor, compraId: string): void {
+  const affectedCardIds = listCardsOfInstallments(tx, compraId);
+
+  tx.update(entradasAvulsas)
+    .set({ compraVinculadaId: null })
+    .where(eq(entradasAvulsas.compraVinculadaId, compraId))
+    .run();
+  tx.delete(duplicatasDescartadas)
+    .where(
+      or(
+        eq(duplicatasDescartadas.compraAId, compraId),
+        eq(duplicatasDescartadas.compraBId, compraId),
+      ),
+    )
+    .run();
+  tx.delete(compraTags).where(eq(compraTags.compraId, compraId)).run();
+  tx.delete(parcelas).where(eq(parcelas.compraId, compraId)).run();
+  tx.delete(compras).where(eq(compras.id, compraId)).run();
+
+  for (const cardId of affectedCardIds) {
+    deleteEmptyUnpaidInvoices(tx, cardId);
+  }
+}
+
+function effectiveResponsibility(executor: DbExecutor, compra: Purchase): number {
+  const entradasVinculadas = executor
     .select({ valor: entradasAvulsas.valor })
     .from(entradasAvulsas)
-    .where(eq(entradasAvulsas.compraVinculadaId, compraId));
+    .where(eq(entradasAvulsas.compraVinculadaId, compra.id))
+    .all();
+  return resolveResponsibility(compra, entradasVinculadas);
 }
 
 /**
@@ -660,35 +710,25 @@ async function listEntradasVinculadas(compraId: string): Promise<{ valor: number
  * é criada/editada/excluída/desvinculada.
  */
 export async function recomputeResponsibility(compraId: string): Promise<void> {
-  const compra = await getPurchase(compraId);
-  if (!compra) return;
+  db.transaction((tx) => recomputeResponsibilityIn(tx, compraId));
+}
 
-  const entradasVinculadas = await listEntradasVinculadas(compraId);
-  const responsabilidadeEfetiva = resolveResponsibility(
-    {
-      valorTotalOriginal: compra.valorTotalOriginal,
-      valorResponsabilidade: compra.valorResponsabilidade,
-    },
-    entradasVinculadas,
-  );
+/** `recomputeResponsibility` dentro de uma transação já aberta. */
+export function recomputeResponsibilityIn(tx: DbExecutor, compraId: string): void {
+  const compra = tx.select().from(compras).where(eq(compras.id, compraId)).get();
+  if (!compra) return;
 
   const plan = splitInstallments({
     valorTotalOriginal: compra.valorTotalOriginal,
     parcelasTotal: compra.parcelasTotal,
     parcelaAtual: compra.parcelaAtual,
-    valorResponsabilidade: responsabilidadeEfetiva,
+    valorResponsabilidade: effectiveResponsibility(tx, compra),
   });
-
-  const existingParcelas = await db.select().from(parcelas).where(eq(parcelas.compraId, compraId));
-
-  for (const entry of plan) {
-    const match = existingParcelas.find((parcela) => parcela.numero === entry.numero);
-    if (match) {
-      await db
-        .update(parcelas)
-        .set({ valorResponsabilidade: entry.valorResponsabilidade })
-        .where(eq(parcelas.id, match.id));
-    }
+  for (const { numero, valorResponsabilidade } of plan) {
+    tx.update(parcelas)
+      .set({ valorResponsabilidade })
+      .where(and(eq(parcelas.compraId, compraId), eq(parcelas.numero, numero)))
+      .run();
   }
 }
 

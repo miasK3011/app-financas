@@ -1,5 +1,8 @@
 # Contrato: `domain/csvImport`
 
+> **Atualizado pela feature 004**: Os parsers não mudaram. A importação passou a comparar cada linha com o que já existe antes de criar compras.
+> Ver [importação e revisão](../../004-open-finance-conciliacao/contracts/import-and-review.md).
+
 Ambos os parsers implementam a mesma interface, permitindo que o repositório de importação trate
 os dois formatos (FR-010) de forma uniforme.
 

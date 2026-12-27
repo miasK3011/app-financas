@@ -3,11 +3,30 @@ import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 
 import { db } from '@/db/client';
-import { assinaturaTags, assinaturas, compras, tags } from '@/db/schema';
+import {
+  assinaturaTags,
+  assinaturas,
+  cartoes,
+  compras,
+  lancamentosExternos,
+  tags,
+} from '@/db/schema';
+import { subscriptionEntryKey } from '@/domain/reconciliation/entryKey';
+import type { IncomingEntry } from '@/domain/reconciliation/types';
 import { monthlySubscriptionsTotal } from '@/domain/subscriptions/monthlySubscriptionsTotal';
-import { pendingChargesFor } from '@/domain/subscriptions/pendingChargesFor';
+import {
+  type ExistingGeneratedCharge,
+  pendingChargesFor,
+} from '@/domain/subscriptions/pendingChargesFor';
 
-import { createCardPurchase, createPixPurchase } from './purchasesRepository';
+import { loadEstablishmentMatcher } from './establishmentsRepository';
+import {
+  decideEntries,
+  insertPurchaseFromEntry,
+  invoicePeriodFor,
+  storeOutcomes,
+} from './externalEntriesRepository';
+import type { DbExecutor } from './invoicesRepository';
 import { findOrCreateTag } from './tagsRepository';
 
 export type Subscription = typeof assinaturas.$inferSelect;
@@ -127,61 +146,97 @@ export async function getMonthlySubscriptionsTotal(): Promise<number> {
   return monthlySubscriptionsTotal(await listActiveSubscriptions());
 }
 
+let runningGeneration: Promise<void> = Promise.resolve();
+
 /**
- * FR-017: gera, de forma idempotente, as Compras (`origem = 'ASSINATURA'`)
- * pendentes do mês corrente — chamada a cada abertura do app
- * (`app/_layout.tsx`) e ao entrar em Início/Assinaturas. Reaproveita
- * `createCardPurchase`/`createPixPurchase` (mesmo caminho de qualquer
- * outra compra), copiando forma de pagamento/cartão/categoria/tags
- * VIGENTES da Assinatura neste momento — nunca as de uma geração
- * anterior.
+ * FR-017: gera, de forma idempotente, as cobranças do mês — chamada a cada
+ * abertura do app e ao entrar em Início/Assinaturas, às vezes ao mesmo
+ * tempo; por isso uma chamada espera a anterior.
  */
-export async function generatePendingCharges(today: Date = new Date()): Promise<void> {
+export function generatePendingCharges(today: Date = new Date()): Promise<void> {
+  const run = runningGeneration.catch(() => {}).then(() => generateCharges(today));
+  runningGeneration = run;
+  return run;
+}
+
+/**
+ * Feature 004: antes de criar, compara cada cobrança com o que já existe.
+ * Se a fatura importada já a trouxe, só marca aquela Compra como cobrança
+ * da assinatura. Excluída pelo usuário, não volta no mesmo mês.
+ */
+async function generateCharges(today: Date): Promise<void> {
   const active = await listActiveSubscriptions();
   if (active.length === 0) return;
 
-  const generatedRows = await db
+  db.transaction((tx) => {
+    const pending = pendingChargesFor(active, listGeneratedCharges(tx), today);
+    if (pending.length === 0) return;
+
+    const cards = new Map(
+      tx
+        .select()
+        .from(cartoes)
+        .all()
+        .map((card) => [card.id, card]),
+    );
+    const cardOf = (cartaoId: string | null) => (cartaoId ? (cards.get(cartaoId) ?? null) : null);
+    const matchEstablishment = loadEstablishmentMatcher(tx);
+
+    const entries = pending.flatMap((charge): IncomingEntry[] => {
+      const subscription = active.find((item) => item.id === charge.assinaturaId);
+      if (!subscription) return [];
+      const card = cardOf(subscription.cartaoId);
+      if (subscription.formaPagamento === 'CARTAO' && !card) return [];
+      return [
+        {
+          chave: subscriptionEntryKey(subscription.id, charge.year, charge.month),
+          fonte: 'ASSINATURA',
+          cartaoId: card?.id ?? null,
+          descricao: subscription.nome,
+          estabelecimentoId: matchEstablishment(subscription.nome).estabelecimentoId,
+          valor: subscription.valor,
+          data: charge.chargeDate,
+          assinaturaId: subscription.id,
+          parcelaNumero: 1,
+          parcelasTotal: 1,
+          faturaPeriodo: invoicePeriodFor(card, charge.chargeDate),
+        },
+      ];
+    });
+
+    storeOutcomes(tx, entries, decideEntries(tx, 'ASSINATURA', entries), null, (entry) =>
+      insertPurchaseFromEntry(
+        tx,
+        entry,
+        cardOf(entry.cartaoId),
+        null,
+        matchEstablishment(entry.descricao),
+      ),
+    );
+  });
+}
+
+/**
+ * Cobranças anteriores à feature 004, que não têm lançamento: o mês vem da
+ * data da Compra. As demais são reconhecidas pela chave do lançamento, que
+ * não muda se o usuário editar a data.
+ */
+function listGeneratedCharges(tx: DbExecutor): ExistingGeneratedCharge[] {
+  return tx
     .select({ assinaturaId: compras.assinaturaId, dataCompra: compras.dataCompra })
     .from(compras)
-    .where(eq(compras.origem, 'ASSINATURA'));
-
-  const existingGenerated = generatedRows
-    .filter((row): row is { assinaturaId: string; dataCompra: Date } => row.assinaturaId !== null)
-    .map((row) => ({
-      assinaturaId: row.assinaturaId,
-      year: row.dataCompra.getFullYear(),
-      month: row.dataCompra.getMonth() + 1,
-    }));
-
-  const pending = pendingChargesFor(active, existingGenerated, today);
-
-  for (const charge of pending) {
-    const subscription = active.find((item) => item.id === charge.assinaturaId);
-    if (!subscription) continue;
-
-    const tagNomes = await listTagsForSubscription(subscription.id);
-
-    if (subscription.formaPagamento === 'CARTAO') {
-      await createCardPurchase({
-        descricao: subscription.nome,
-        valorTotalOriginal: subscription.valor,
-        dataCompra: charge.chargeDate,
-        cartaoId: subscription.cartaoId!,
-        categoriaId: subscription.categoriaId ?? undefined,
-        tagNomes,
-        origem: 'ASSINATURA',
-        assinaturaId: subscription.id,
-      });
-    } else {
-      await createPixPurchase({
-        descricao: subscription.nome,
-        valorTotalOriginal: subscription.valor,
-        dataCompra: charge.chargeDate,
-        categoriaId: subscription.categoriaId ?? undefined,
-        tagNomes,
-        origem: 'ASSINATURA',
-        assinaturaId: subscription.id,
-      });
-    }
-  }
+    .leftJoin(
+      lancamentosExternos,
+      and(
+        eq(lancamentosExternos.compraId, compras.id),
+        eq(lancamentosExternos.fonte, 'ASSINATURA'),
+      ),
+    )
+    .where(and(eq(compras.origem, 'ASSINATURA'), isNull(lancamentosExternos.id)))
+    .all()
+    .flatMap(({ assinaturaId, dataCompra }) =>
+      assinaturaId
+        ? [{ assinaturaId, year: dataCompra.getFullYear(), month: dataCompra.getMonth() + 1 }]
+        : [],
+    );
 }

@@ -46,10 +46,9 @@ export default function ImportarCsvScreen() {
       router.replace({
         pathname: '/cartao/importar-csv/resultado',
         params: {
-          totalLinhas: String(result.totalLinhas),
-          linhasImportadas: String(result.linhasImportadas),
-          linhasIgnoradas: String(result.linhasIgnoradas),
-          skipped: JSON.stringify(result.skipped),
+          resultado: JSON.stringify(result),
+          arquivo: pickedFile.name,
+          cartao: cards.find((card) => card.id === cartaoId)?.nome ?? '',
         },
       });
     } catch (error) {

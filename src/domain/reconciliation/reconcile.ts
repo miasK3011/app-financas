@@ -36,7 +36,7 @@ function groupBy<T>(items: T[], keyOf: (item: T) => string): Group<T>[] {
  * só no mesmo dia (ou mesma fatura, se parcelada). Sem essa restrição, o
  * mesmo café em dias próximos viraria pergunta toda vez.
  */
-function scoreRespectingLinks(entry: IncomingEntry, candidate: Candidate): MatchScore | null {
+export function scoreRespectingLinks(entry: IncomingEntry, candidate: Candidate): MatchScore | null {
   const score = scoreMatch(entry, candidate);
   if (score === null || candidate.chavesLigadas.length === 0) return score;
   const plausible = entry.parcelasTotal > 1 || isSameDay(entry.data, candidate.dataCompra);

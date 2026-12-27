@@ -246,11 +246,11 @@ export default function EditarTransacaoScreen() {
   };
 
   const handleDelete = () => {
-    const fromSubscription = original?.origem === 'ASSINATURA';
+    const fromSubscription = Boolean(original?.assinaturaId);
     Alert.alert(
       'Excluir compra',
       fromSubscription
-        ? 'Esta cobrança foi gerada por uma assinatura ativa e pode ser gerada de novo. Para parar, cancele a assinatura.'
+        ? 'Esta cobrança não será gerada de novo neste mês. A assinatura continua ativa.'
         : `"${descricao}" e todas as suas parcelas serão apagadas. Isso não pode ser desfeito.`,
       [
         { text: 'Cancelar', style: 'cancel' },

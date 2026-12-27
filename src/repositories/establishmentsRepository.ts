@@ -3,10 +3,17 @@ import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 
 import { db } from '@/db/client';
-import { categorias, compras, estabelecimentos, padroesReconhecimento } from '@/db/schema';
+import {
+  categorias,
+  compras,
+  estabelecimentos,
+  lancamentosExternos,
+  padroesReconhecimento,
+} from '@/db/schema';
 import { matchEstablishment } from '@/domain/establishmentMatching/matchEstablishment';
 import { reevaluateUnassignedTransactions } from '@/domain/establishmentMatching/reevaluateUnassignedTransactions';
 
+import type { DbExecutor } from './invoicesRepository';
 import {
   adoptLogoPreview,
   deleteOwnedLogo,
@@ -152,16 +159,63 @@ export async function listPatternsForEstablishment(
  * Compra nova (matching automático).
  */
 export async function matchEstablishmentForDescription(descricao: string): Promise<string | null> {
-  const rows = await db
+  return loadEstablishmentMatcher(db)(descricao).estabelecimentoId;
+}
+
+export type EstablishmentMatch = { estabelecimentoId: string | null; categoriaId: string | null };
+
+/**
+ * Lê os padrões uma vez e devolve a função que casa cada descrição — para
+ * lotes (importação, cobranças) não consultarem o banco a cada linha.
+ */
+export function loadEstablishmentMatcher(
+  executor: DbExecutor,
+): (descricao: string) => EstablishmentMatch {
+  const patterns = executor
     .select({
       estabelecimentoId: padroesReconhecimento.estabelecimentoId,
       texto: padroesReconhecimento.texto,
       estabelecimentoCriadoEm: estabelecimentos.criadoEm,
+      categoriaId: estabelecimentos.categoriaId,
     })
     .from(padroesReconhecimento)
-    .innerJoin(estabelecimentos, eq(padroesReconhecimento.estabelecimentoId, estabelecimentos.id));
+    .innerJoin(estabelecimentos, eq(padroesReconhecimento.estabelecimentoId, estabelecimentos.id))
+    .all();
 
-  return matchEstablishment(descricao, rows);
+  return (descricao) => {
+    const estabelecimentoId = matchEstablishment(descricao, patterns);
+    const pattern = patterns.find((item) => item.estabelecimentoId === estabelecimentoId);
+    return { estabelecimentoId, categoriaId: pattern?.categoriaId ?? null };
+  };
+}
+
+/**
+ * Compras sem Estabelecimento que o texto reconheceria, pela descrição ou
+ * pelo nome que veio do banco (feature 004: a compra "Pão" ligada a
+ * "PG *PADARIA DO ZE"). Nunca inclui uma escolha manual (FR-034).
+ */
+async function findPurchasesForPattern(texto: string): Promise<string[]> {
+  const candidates = await db
+    .select({
+      compraId: compras.id,
+      descricao: compras.descricao,
+      descricaoOriginal: lancamentosExternos.descricaoOriginal,
+      estabelecimentoManual: compras.estabelecimentoManual,
+    })
+    .from(compras)
+    .leftJoin(lancamentosExternos, eq(lancamentosExternos.compraId, compras.id))
+    .where(isNull(compras.estabelecimentoId));
+
+  const names = candidates.flatMap(({ descricaoOriginal, ...row }) =>
+    descricaoOriginal ? [row, { ...row, descricao: descricaoOriginal }] : [row],
+  );
+  return [...new Set(reevaluateUnassignedTransactions({ texto }, names))];
+}
+
+/** Quantas compras antigas `addPattern` associaria — mostrado antes de confirmar. */
+export async function countPurchasesForPattern(texto: string): Promise<number> {
+  const trimmed = texto.trim();
+  return trimmed === '' ? 0 : (await findPurchasesForPattern(trimmed)).length;
 }
 
 /**
@@ -175,23 +229,7 @@ async function applyPatternToUnassignedTransactions(pattern: {
   texto: string;
   estabelecimentoId: string;
 }): Promise<void> {
-  const candidates = await db
-    .select({
-      id: compras.id,
-      descricao: compras.descricao,
-      estabelecimentoManual: compras.estabelecimentoManual,
-    })
-    .from(compras)
-    .where(isNull(compras.estabelecimentoId));
-
-  const matchingIds = reevaluateUnassignedTransactions(
-    { texto: pattern.texto },
-    candidates.map((row) => ({
-      compraId: row.id,
-      descricao: row.descricao,
-      estabelecimentoManual: row.estabelecimentoManual,
-    })),
-  );
+  const matchingIds = await findPurchasesForPattern(pattern.texto);
 
   if (matchingIds.length > 0) {
     await db

@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import { and, count, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db } from '@/db/client';
@@ -8,8 +8,10 @@ import {
   cartoes,
   compraTags,
   compras,
+  duplicatasDescartadas,
   entradasAvulsas,
   faturas,
+  lancamentosExternos,
   lotesImportacao,
   parcelas,
 } from '@/db/schema';
@@ -221,7 +223,36 @@ export async function deleteCard(id: string): Promise<void> {
       .run();
     tx.update(assinaturas).set({ cartaoId: null }).where(eq(assinaturas.cartaoId, id)).run();
 
+    // Feature 004: linhas de CSV só fazem sentido com o cartão. As de
+    // assinatura ficam como excluídas, para a cobrança não ser gerada de novo.
+    tx.delete(lancamentosExternos)
+      .where(and(eq(lancamentosExternos.cartaoId, id), eq(lancamentosExternos.fonte, 'CSV_IMPORT')))
+      .run();
+    tx.update(lancamentosExternos)
+      .set({
+        decisao: 'EXCLUIDO',
+        cartaoId: null,
+        compraId: null,
+        numeroParcela: null,
+        decididoEm: new Date(),
+      })
+      .where(
+        or(
+          eq(lancamentosExternos.cartaoId, id),
+          compraIds.length > 0 ? inArray(lancamentosExternos.compraId, compraIds) : undefined,
+        ),
+      )
+      .run();
+
     if (compraIds.length > 0) {
+      tx.delete(duplicatasDescartadas)
+        .where(
+          or(
+            inArray(duplicatasDescartadas.compraAId, compraIds),
+            inArray(duplicatasDescartadas.compraBId, compraIds),
+          ),
+        )
+        .run();
       tx.update(entradasAvulsas)
         .set({ compraVinculadaId: null })
         .where(inArray(entradasAvulsas.compraVinculadaId, compraIds))

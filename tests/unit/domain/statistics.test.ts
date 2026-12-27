@@ -30,7 +30,7 @@ function parcela(
       id: 'compra-' + Math.random(),
       descricao: 'Compra',
       categoriaId: null,
-      origem: 'MANUAL',
+      assinaturaId: null,
       ...compraOverrides,
     },
   };
@@ -125,8 +125,8 @@ describe('topExpenses', () => {
 describe('subscriptionsShare', () => {
   it('sums only ASSINATURA-origin parcelas and computes their share of the total', () => {
     const parcelas = [
-      parcela({ valorResponsabilidade: 4000, origem: 'MANUAL' }),
-      parcela({ valorResponsabilidade: 1000, origem: 'ASSINATURA' }),
+      parcela({ valorResponsabilidade: 4000, assinaturaId: null }),
+      parcela({ valorResponsabilidade: 1000, assinaturaId: 'assinatura-1' }),
     ];
     const result = subscriptionsShare(parcelas, 5000);
     expect(result).toEqual({ subscriptionsTotal: 1000, percent: 0.2 });
@@ -180,7 +180,7 @@ describe('003/US1 — SpendingBasis (minha × global)', () => {
       valor: 10000,
       valorResponsabilidade: 4000,
       categoriaId: 'cat-1',
-      origem: 'ASSINATURA',
+      assinaturaId: 'assinatura-1',
     }),
     parcela({ valor: 2000, valorResponsabilidade: 2000, categoriaId: 'cat-2' }),
   ];

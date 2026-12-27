@@ -31,7 +31,7 @@ function toParcelaComCompra(
       id: compra.id,
       descricao: compra.descricao,
       categoriaId: compra.categoriaId,
-      origem: compra.origem,
+      assinaturaId: compra.assinaturaId,
     },
   };
 }
