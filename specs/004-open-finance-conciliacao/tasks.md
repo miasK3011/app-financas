@@ -16,16 +16,16 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirmar a linha de base em `package.json`: `npx jest --testPathIgnorePatterns '/.claude/' '/node_modules/'`, `npx tsc --noEmit` e `npx eslint src tests` sem erros
+- [X] T001 Confirmar a linha de base em `package.json`: `npx jest --testPathIgnorePatterns '/.claude/' '/node_modules/'`, `npx tsc --noEmit` e `npx eslint src tests` sem erros
 
 ## Phase 2: Foundational (bloqueia US1 e US2)
 
-- [ ] T002 [P] Criar os tipos `EntrySource`, `IncomingEntry`, `Candidate`, `Outcome` e `MatchScore` em `src/domain/reconciliation/types.ts`, conforme `contracts/reconciliation.md`
-- [ ] T003 [P] Criar `normalizeDescription` e `isNameCompatible` em `src/domain/reconciliation/normalizeDescription.ts` (sem acento, caixa, pontuação e prefixo de maquininha; contém com mínimo de 4 letras ou palavra comum não genérica)
-- [ ] T004 [P] Criar `csvEntryKeys` (posição entre linhas iguais) e `subscriptionEntryKey` (`assinaturaId:AAAA-MM`) em `src/domain/reconciliation/entryKey.ts`
-- [ ] T005 Criar `scoreMatch` em `src/domain/reconciliation/scoreMatch.ts` (EXATO, FORTE, FRACO ou null)
-- [ ] T006 Criar `reconcile` em `src/domain/reconciliation/reconcile.ts`, com grupos, duas passadas e regra de parcela já ligada
-- [ ] T007 Cobrir todos os "Casos obrigatórios de teste" do contrato em `tests/unit/domain/reconciliation.test.ts`
+- [X] T002 [P] Criar os tipos `EntrySource`, `IncomingEntry`, `Candidate`, `Outcome` e `MatchScore` em `src/domain/reconciliation/types.ts`, conforme `contracts/reconciliation.md`
+- [X] T003 [P] Criar `normalizeDescription` e `isNameCompatible` em `src/domain/reconciliation/normalizeDescription.ts` (sem acento, caixa, pontuação e prefixo de maquininha; contém com mínimo de 4 letras ou palavra comum não genérica)
+- [X] T004 [P] Criar `csvEntryKeys` (posição entre linhas iguais) e `subscriptionEntryKey` (`assinaturaId:AAAA-MM`) em `src/domain/reconciliation/entryKey.ts`
+- [X] T005 Criar `scoreMatch` em `src/domain/reconciliation/scoreMatch.ts` (EXATO, FORTE, FRACO ou null)
+- [X] T006 Criar `reconcile` em `src/domain/reconciliation/reconcile.ts`, com grupos, duas passadas e regra de parcela já ligada
+- [X] T007 Cobrir todos os "Casos obrigatórios de teste" do contrato em `tests/unit/domain/reconciliation.test.ts`
 - [ ] T008 Adicionar `lancamentos_externos` (índice único em `(fonte, chave)`; índices em `compraId`, `loteImportacaoId`, `decisao`) e `duplicatas_descartadas` (PK composta) em `src/db/schema.ts` e gerar a migration `0004` com `npm run db:generate`
 - [ ] T009 Aplicar as migrations 0000 a 0004 em um SQLite temporário com dados fictícios e conferir que as tabelas existentes não mudam
 - [ ] T010 Incluir as duas tabelas no backup, com `.default([])` e `schemaVersion` 1, em `src/domain/backup/serializeBackup.ts` e `src/repositories/backupRepository.ts`; testar backup antigo e novo em `tests/unit/domain/backup.test.ts`
@@ -54,9 +54,9 @@
 
 **Independent Test**: quickstart, cenários 8 a 12, 15 e 16.
 
-- [ ] T018 [P] [US2] Criar `planUndo` em `src/domain/reconciliation/planUndo.ts` com testes em `tests/unit/domain/reconciliation.test.ts`
-- [ ] T019 [P] [US2] Criar `findExistingDuplicates` em `src/domain/reconciliation/findExistingDuplicates.ts` com testes em `tests/unit/domain/reconciliation.test.ts`
-- [ ] T020 [P] [US2] Criar `suggestLearnablePattern` em `src/domain/establishmentMatching/suggestLearnablePattern.ts` com testes em `tests/unit/domain/establishmentMatching.test.ts`
+- [X] T018 [P] [US2] Criar `planUndo` em `src/domain/reconciliation/planUndo.ts` com testes em `tests/unit/domain/reconciliation.test.ts`
+- [X] T019 [P] [US2] Criar `findExistingDuplicates` em `src/domain/reconciliation/findExistingDuplicates.ts` com testes em `tests/unit/domain/reconciliation.test.ts`
+- [X] T020 [P] [US2] Criar `suggestLearnablePattern` em `src/domain/establishmentMatching/suggestLearnablePattern.ts` com testes em `tests/unit/domain/establishmentMatching.test.ts`
 - [ ] T021 [US2] Montar a prévia HTML de Resultado, Revisar, Importações e Possíveis duplicatas em `design/conciliacao/preview.html` e obter aprovação do usuário
 - [ ] T022 [US2] Adicionar revisão, desfazer e duplicatas em `src/repositories/externalEntriesRepository.ts`, cada ação numa transação
 - [ ] T023 [US2] Adicionar `countPurchasesForPattern` e incluir `descricaoOriginal` na associação de compras antigas em `src/repositories/establishmentsRepository.ts`, respeitando `estabelecimentoManual`
