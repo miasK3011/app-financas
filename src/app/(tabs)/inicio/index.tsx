@@ -1,9 +1,11 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, CreditCard, Plus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, useWindowDimensions } from 'react-native';
 import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
+import { CardAvatar } from '@/components/CardAvatar';
+import { CardPlate, cardPlateColors } from '@/components/CardPlate';
 import { Money } from '@/components/Money';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -11,9 +13,10 @@ import { TransactionAvatar } from '@/components/TransactionAvatar';
 import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import { useBestCard } from '@/hooks/useBestCard';
 import { useCards } from '@/hooks/useCards';
-import { useInvoicesDueInMonth } from '@/hooks/useInvoice';
+import { useNextInvoicePerCard } from '@/hooks/useInvoice';
 import { useMonthBalance } from '@/hooks/useMonthBalance';
 import { useRecentPurchases } from '@/hooks/useRecentPurchases';
+import { logoFileExists } from '@/repositories/logoStore';
 import {
   getMonthlySpendingHistory,
   type MonthlySpending,
@@ -51,6 +54,9 @@ const MONTH_ABBR = [
 
 const CHART_HEIGHT = 100;
 
+const SCREEN_PADDING = 20;
+const INVOICE_GAP = 12;
+
 /**
  * Início · Main (Main.dc.html): saldo do mês, faturas do mês, sugestão
  * de melhor cartão, gráfico de consumo (T097) e transações recentes —
@@ -58,12 +64,13 @@ const CHART_HEIGHT = 100;
  */
 export default function InicioScreen() {
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
   const today = new Date();
   const year = today.getFullYear();
   const month = today.getMonth() + 1;
 
-  const { balance, income, expenses, hasIncome } = useMonthBalance(year, month);
-  const { invoices: invoicesDue } = useInvoicesDueInMonth(year, month);
+  const { balance, expenses } = useMonthBalance(year, month);
+  const { items: cardInvoices } = useNextInvoicePerCard();
   const { cards } = useCards();
   const { suggestion: bestCard } = useBestCard();
   const { purchases: recentPurchases, loading: loadingRecent } = useRecentPurchases(6);
@@ -80,14 +87,27 @@ export default function InicioScreen() {
     }, []),
   );
 
+  const contentWidth = windowWidth - SCREEN_PADDING * 2;
+  const invoiceWidth =
+    cardInvoices.length <= 2
+      ? (contentWidth - INVOICE_GAP * (cardInvoices.length - 1)) / Math.max(1, cardInvoices.length)
+      : Math.round((contentWidth - INVOICE_GAP) / 2.3);
+
   const monthsWithSpending = history.filter((entry) => entry.total > 0).length;
   const maxTotal = Math.max(1, ...history.map((entry) => entry.total));
-  const bestCardName = cards.find((card) => card.id === bestCard?.cardId)?.nome;
+  const bestCardInfo = cards.find((card) => card.id === bestCard?.cardId);
+  const bestCardHasLogo = Boolean(
+    bestCardInfo?.logoCachePath && logoFileExists(bestCardInfo.logoCachePath),
+  );
 
   return (
     <Screen>
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING, gap: 22 }}
+        contentContainerStyle={{
+          padding: SCREEN_PADDING,
+          paddingBottom: FAB_SCROLL_PADDING,
+          gap: 22,
+        }}
       >
         <YStack gap="$1">
           <Text
@@ -128,12 +148,9 @@ export default function InicioScreen() {
             fontWeight="600"
             color="$primary"
           />
-          {hasIncome && (
-            <Text fontSize={13} color="$textSecondary" marginBottom="$2">
-              Renda <Money cents={income} fontSize={13} color="$textSecondary" /> · Gastos{' '}
-              <Money cents={expenses} fontSize={13} color="$textSecondary" />
-            </Text>
-          )}
+          <Text fontSize={13} color="$textSecondary" marginBottom="$2">
+            Gastos <Money cents={expenses} fontSize={13} color="$textSecondary" />
+          </Text>
           <XStack gap="$2" marginTop="$2">
             <Button
               onPress={() => router.push('/renda/nova-entrada')}
@@ -147,60 +164,113 @@ export default function InicioScreen() {
             >
               Adicionar Saldo
             </Button>
-            <Button
-              onPress={() => router.push('/renda')}
-              size="$3"
-              backgroundColor="transparent"
-              borderColor="$border"
-              borderWidth={1}
-              color="$textSecondary"
-              fontWeight="600"
-              fontSize={13}
-              borderRadius={999}
-            >
-              Editar renda
-            </Button>
           </XStack>
         </YStack>
 
-        {invoicesDue.length > 0 && (
+        {cardInvoices.length > 0 && (
           <YStack gap="$2">
             <Text fontSize={15} fontWeight="600" color="$text">
-              Faturas do mês
+              Próximas faturas
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <XStack gap="$3">
-                {invoicesDue.map((invoice) => {
-                  const cardName = cards.find((card) => card.id === invoice.cartaoId)?.nome;
+            {/* Um card por cartão ativo, com a fatura mais próxima de vencer.
+                Até 2 faturas cabem lado a lado; com mais, o carrossel vai de
+                borda a borda da tela (sem cortar no padding) e o próximo card
+                aparece pela metade, indicando que dá pra arrastar. */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              marginHorizontal={-SCREEN_PADDING}
+              contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
+              scrollEnabled={cardInvoices.length > 2}
+            >
+              <XStack gap={INVOICE_GAP}>
+                {cardInvoices.map(({ cartaoId, invoice }) => {
+                  const invoiceCard = cards.find((card) => card.id === cartaoId);
+                  const cardName = invoiceCard?.nome ?? 'Cartão';
+                  const total = invoice?.total ?? 0;
+                  const dueLabel = invoice
+                    ? `vence ${invoice.dataVencimento.getDate()}/${invoice.dataVencimento.getMonth() + 1}`
+                    : 'sem fatura';
+                  const open = () => router.push(`/cartao/${cartaoId}`);
+
+                  // FR-059: cartão com cor vira um mini "plástico" na cor dele;
+                  // sem cor, o card branco de sempre (com o logotipo, se houver).
+                  if (invoiceCard?.cor) {
+                    const plate = cardPlateColors(invoiceCard.cor);
+                    return (
+                      <YStack key={cartaoId} width={invoiceWidth} onPress={open}>
+                        <CardPlate cor={invoiceCard.cor} padding={14} gap={8} minHeight={112}>
+                          <XStack alignItems="center" justifyContent="space-between" gap="$2">
+                            <Text
+                              flex={1}
+                              fontSize={13}
+                              fontWeight="700"
+                              color={plate.foreground}
+                              numberOfLines={1}
+                            >
+                              {cardName}
+                            </Text>
+                            <CardAvatar card={invoiceCard} size={24} ring />
+                          </XStack>
+                          <YStack gap={2}>
+                            <Money
+                              cents={total}
+                              fontFamily="$heading"
+                              fontSize={18}
+                              fontWeight="600"
+                              color={plate.foreground}
+                            />
+                            <Text fontSize={12} color={plate.foreground} opacity={0.86}>
+                              {dueLabel}
+                            </Text>
+                          </YStack>
+                        </CardPlate>
+                      </YStack>
+                    );
+                  }
+
                   return (
                     <YStack
-                      key={invoice.id}
-                      width={152}
+                      key={cartaoId}
+                      width={invoiceWidth}
+                      minHeight={112}
                       backgroundColor="$surface"
                       borderColor="$border"
                       borderWidth={1}
-                      borderRadius="$md"
+                      borderRadius="$lg"
                       padding={14}
                       gap="$2"
-                      onPress={() => router.push(`/cartao/${invoice.cartaoId}`)}
+                      justifyContent="space-between"
+                      onPress={open}
                     >
-                      <XStack alignItems="center" justifyContent="space-between">
-                        <Text fontSize={13} fontWeight="600" color="$text">
-                          {cardName ?? 'Cartão'}
+                      <XStack alignItems="center" justifyContent="space-between" gap="$2">
+                        <Text
+                          flex={1}
+                          fontSize={13}
+                          fontWeight="600"
+                          color="$text"
+                          numberOfLines={1}
+                        >
+                          {cardName}
                         </Text>
-                        <CreditCard size={16} color="#6C6C6D" />
+                        {invoiceCard?.logoCachePath ? (
+                          <CardAvatar card={invoiceCard} size={24} />
+                        ) : (
+                          <CreditCard size={16} color="#6C6C6D" />
+                        )}
                       </XStack>
-                      <Money
-                        cents={invoice.total}
-                        fontFamily="$heading"
-                        fontSize={18}
-                        fontWeight="600"
-                        color="$text"
-                      />
-                      <Text fontSize={12} color="$textTertiary">
-                        vence {invoice.dataVencimento.getDate()}/
-                        {invoice.dataVencimento.getMonth() + 1}
-                      </Text>
+                      <YStack gap={2}>
+                        <Money
+                          cents={total}
+                          fontFamily="$heading"
+                          fontSize={18}
+                          fontWeight="600"
+                          color="$text"
+                        />
+                        <Text fontSize={12} color="$textTertiary">
+                          {dueLabel}
+                        </Text>
+                      </YStack>
                     </YStack>
                   );
                 })}
@@ -209,36 +279,32 @@ export default function InicioScreen() {
           </YStack>
         )}
 
-        {cards.length > 1 && bestCard && bestCardName && (
+        {/* FR-059: só o logotipo e o título — o nome aparece apenas sem logotipo. */}
+        {cards.length > 1 && bestCard && bestCardInfo && (
           <XStack
             backgroundColor="$primaryLight"
             borderRadius="$lg"
-            padding={16}
+            paddingVertical={14}
+            paddingHorizontal={16}
             gap="$3"
             alignItems="center"
+            pressStyle={{ opacity: 0.7 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Melhor cartão para comprar hoje: ${bestCardInfo.nome}`}
             onPress={() => router.push(`/cartao/${bestCard.cardId}`)}
           >
-            <XStack
-              width={40}
-              height={40}
-              borderRadius="$md"
-              backgroundColor="$primary"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <CreditCard size={20} color="white" />
-            </XStack>
+            <CardAvatar card={bestCardInfo} size={40} shape="square" />
             <YStack flex={1}>
-              <Text fontSize={13} fontWeight="700" color="$primaryDark">
+              <Text fontSize={14} fontWeight="700" color="$primaryDark">
                 Melhor cartão para comprar hoje
               </Text>
-              <Text fontSize={13} color="$textSecondary" marginTop={2}>
-                <Text fontWeight="700" color="$textSecondary">
-                  {bestCardName}
-                </Text>{' '}
-                — próxima fatura fecha em {bestCard.daysUntilClosing} dias, maior prazo até lá
-              </Text>
+              {!bestCardHasLogo && (
+                <Text fontSize={12.5} color="$textSecondary" marginTop={1}>
+                  {bestCardInfo.nome}
+                </Text>
+              )}
             </YStack>
+            <ChevronRight size={16} color="#234F3E" />
           </XStack>
         )}
 

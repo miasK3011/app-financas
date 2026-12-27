@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Text, YStack } from 'tamagui';
+import { ScrollView, Text } from 'tamagui';
 
 import { CardForm } from '@/components/CardForm';
 import { Screen } from '@/components/Screen';
@@ -11,19 +11,22 @@ export default function NovoCartaoScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <YStack flex={1} backgroundColor="$bg" padding={20} gap="$4">
+      <ScrollView
+        flex={1}
+        backgroundColor="$bg"
+        contentContainerStyle={{ padding: 20, gap: 16 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text fontFamily="$heading" fontSize={20} fontWeight="600" color="$text">
           Novo cartão
         </Text>
 
         <CardForm
           submitLabel="Salvar cartão"
-          onSubmit={async (data) => {
-            await create(data);
-            router.back();
-          }}
+          onSubmit={async (data) => (await create(data)).id}
+          onSaved={() => router.back()}
         />
-      </YStack>
+      </ScrollView>
     </Screen>
   );
 }

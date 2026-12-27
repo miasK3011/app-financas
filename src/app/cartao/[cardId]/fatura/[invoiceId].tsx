@@ -1,15 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Plus, Users } from 'lucide-react-native';
 import { ActivityIndicator, Alert } from 'react-native';
 import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
+import { CardAvatar } from '@/components/CardAvatar';
+import { CardPlate, cardPlateColors } from '@/components/CardPlate';
 import { DayGroupHeader } from '@/components/DayGroupHeader';
+import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import { Money } from '@/components/Money';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TransactionAvatar } from '@/components/TransactionAvatar';
 import { shouldShowResponsibilitySummary } from '@/domain/expenseSplitting/shouldShowResponsibilitySummary';
+import { defaultPurchaseDateForInvoice } from '@/domain/invoices/defaultPurchaseDateForInvoice';
 import { groupByDay } from '@/domain/purchasesOverview/groupByDay';
 import { useCard } from '@/hooks/useCards';
 import { useInvoice, useInvoicePurchases } from '@/hooks/useInvoice';
@@ -69,6 +73,8 @@ export default function FaturaDetalheScreen() {
     );
   };
 
+  const plate = cardPlateColors(card?.cor);
+
   return (
     <Screen>
       <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
@@ -82,51 +88,50 @@ export default function FaturaDetalheScreen() {
           icon={<ChevronLeft size={18} />}
         />
         <YStack>
-          <Text
-            fontSize={12}
-            fontWeight="700"
-            color="$textTertiary"
-            textTransform="uppercase"
-            letterSpacing={0.9}
-          >
-            {card?.nome}
-          </Text>
+          <XStack alignItems="center" gap={6}>
+            {card?.logoCachePath ? <CardAvatar card={card} size={16} /> : null}
+            <Text
+              fontSize={12}
+              fontWeight="700"
+              color="$textTertiary"
+              textTransform="uppercase"
+              letterSpacing={0.9}
+            >
+              {card?.nome}
+            </Text>
+          </XStack>
           <Text fontFamily="$heading" fontSize={20} fontWeight="600" color="$text">
             {MONTH_NAMES[invoice.referenciaMes - 1]} {invoice.referenciaAno}
           </Text>
         </YStack>
       </XStack>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 22 }}>
-        <YStack
-          backgroundColor="$surface"
-          borderColor="$border"
-          borderWidth={1}
-          borderRadius="$lg"
-          padding={22}
-          gap="$2"
-        >
-          <Money cents={invoice.total} fontSize={32} fontWeight="600" color="$text" />
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING, gap: 22 }}
+      >
+        {/* FR-059: total da fatura na cor do cartão. */}
+        <CardPlate cor={card?.cor} padding={22} gap={8}>
+          <Money cents={invoice.total} fontSize={32} fontWeight="600" color={plate.foreground} />
           <XStack alignItems="center" gap="$2">
             <StatusBadge status={invoice.status} />
-            <Text fontSize={13} color="$textSecondary">
+            <Text fontSize={13} color={plate.foreground} opacity={0.86}>
               vence {invoice.dataVencimento.getDate()}/{invoice.dataVencimento.getMonth() + 1}
             </Text>
           </XStack>
           {showResponsibility && (
-            <XStack borderTopWidth={1} borderColor="$border" paddingTop="$2" gap="$1">
-              <Text fontSize={13} color="$textSecondary">
+            <XStack borderTopWidth={1} borderColor={plate.divider} paddingTop="$2" gap="$1">
+              <Text fontSize={13} color={plate.foreground} opacity={0.86}>
                 Você paga
               </Text>
               <Money
                 cents={invoice.totalResponsabilidade}
                 fontSize={13}
                 fontWeight="700"
-                color="$text"
+                color={plate.foreground}
               />
             </XStack>
           )}
-        </YStack>
+        </CardPlate>
 
         {/* FR-013 (003): agrupado pelo dia da compra — parcelas de compras
             antigas ficam sob a data original, como nos extratos dos cartões. */}
@@ -251,6 +256,36 @@ export default function FaturaDetalheScreen() {
           </Button>
         )}
       </ScrollView>
+
+      {/* Nova compra já no cartão e numa data que cai nesta fatura. */}
+      {card && !card.arquivadoEm && (
+        <PrimaryButton
+          onPress={() => {
+            const date = defaultPurchaseDateForInvoice(
+              card,
+              invoice.referenciaAno,
+              invoice.referenciaMes,
+            );
+            router.push({
+              pathname: '/nova-compra',
+              params: { cartaoId: card.id, dataCompra: toDateParam(date) },
+            });
+          }}
+          position="absolute"
+          bottom={24}
+          right={20}
+          width={56}
+          height={56}
+          borderRadius={28}
+          accessibilityLabel="Nova compra nesta fatura"
+          icon={<Plus color="white" size={24} />}
+        />
+      )}
     </Screen>
   );
+}
+
+function toDateParam(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

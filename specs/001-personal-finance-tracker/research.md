@@ -121,6 +121,18 @@ Todas as incertezas técnicas levantadas pelo Technical Context e pela seção A
   antes da busca (sem esquema, caminho ou maiúsculas). Pedidos sem User-Agent de app/navegador
   são redirecionados pela CDN para a página de regras de *hotlinking* — irrelevante no app (o
   `fetch` do RN envia o do OkHttp), mas importante ao testar com `curl`.
+- **Atualização (2026-12-26, marca nos cartões — FR-058 a FR-060)**: (1) cartões reaproveitam a
+  mesma busca (`src/repositories/logoStore.ts`, extraído de `establishmentsRepository.ts`) e o
+  mesmo hook de prévia (`useLogoPreview`). A CDN de logotipos cobre fintechs e bancos
+  (nubank.com.br, inter.co, mercadopago.com.br, c6bank.com.br, itau.com.br testados). (2) A cor do
+  cartão é manual: a Brand API (única que devolve cores) tem só 100 requisições gratuitas, que não
+  renovam — decisão do usuário. Os atalhos de emissor trazem domínio + cor de uma tabela local.
+  (3) Os logotipos saíam de `Paths.cache`, que o Android pode limpar a qualquer momento sem nada
+  rebaixá-los; agora ficam em `Paths.document/logos`. `refreshMissingLogos()` roda em segundo
+  plano a cada abertura do app e depois de restaurar um backup: move arquivos legados do cache
+  para o diretório permanente e rebaixa (a partir do `dominio`) todo logotipo salvo cujo arquivo
+  não existe — no máximo uma tentativa por item por sessão; 404 definitivo limpa o
+  `logoCachePath` (para não repetir a cada abertura), falha de rede mantém para a próxima.
 - **Rationale**: O client ID é um identificador público (não um segredo de backend a gerenciar em
   servidor), então continua sem exigir backend próprio, respeitando o Princípio I (rede só para
   enriquecimento, nunca bloqueante) e o Princípio V (sem infraestrutura extra). O resultado cacheado

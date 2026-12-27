@@ -685,6 +685,51 @@ logotipo (ver `research.md` → Brandfetch, Atualização 2026-12-26).
 - [X] T146 Validação on-device (Expo Go, SDK 58) feita pelo usuário em 2026-12-26: tudo o que
       foi testado funcionou corretamente (roteiro em `quickstart.md` → Cenário 8)
 
+### Marca nos cartões + logotipos permanentes (2026-12-26)
+
+Pedido do usuário: identificar cada cartão pelo logotipo do emissor (Brandfetch, mesma busca dos
+estabelecimentos) e por uma cor escolhida à mão (FR-058, FR-059); de quebra, corrigir os
+logotipos guardados em área de cache e a perda deles ao restaurar um backup (FR-060). Prévia de
+todas as telas aprovada pelo usuário (Impeccable, `design/cartoes-branding/preview.html`).
+
+- [X] T147 [US1] `cartoes.dominio`, `cartoes.logoCachePath`, `cartoes.cor` em `src/db/schema.ts`
+      + migration `0003`; `cardInputSchema` com `dominio`/`cor` opcionais; campos novos no backup
+      com `.default(null)` + teste de backup antigo (FR-058)
+- [X] T148 [P] [US1] `src/domain/cards/cardBranding.ts`: `CARD_COLOR_OPTIONS`,
+      `CARD_BRAND_PRESETS` e `readableTextColor` (contraste ≥ 4,5:1) + testes unitários (FR-058)
+- [X] T149 Extrair a busca de logotipo para `src/repositories/logoStore.ts` (diretório
+      permanente `Paths.document/logos`, prévia, adoção/remoção do arquivo por dono) e o estado
+      de prévia para `src/hooks/useLogoPreview.ts`; EstabelecimentoDetalhe passa a usá-los sem
+      mudança de comportamento (FR-057, FR-060)
+- [X] T150 `refreshMissingLogos()` (`src/repositories/logoMaintenance.ts`): migra arquivos do
+      cache legado, rebaixa logotipos ausentes de cartões e estabelecimentos (1 tentativa por
+      item por sessão; 404 limpa, erro de rede mantém); chamado no boot (`_layout.tsx`) e após
+      `restoreAll`; aviso na tela BackupConfirmar (FR-060)
+- [X] T151 [US1] `CardAvatar` e `CardPlate` (`src/components/`); seção "Banco ou emissor" no
+      `CardForm` (atalhos, domínio com prévia, paleta de cor) e salvamento do logotipo em
+      Novo/Editar cartão (FR-058)
+- [X] T152 [US1] Logotipo/cor nas telas: Cartões, detalhe do cartão (plástico), fatura (total na
+      cor do cartão), Início (faturas a vencer + melhor cartão só com logotipo), selo de cartão
+      em Compras (FR-059). Ajuste pedido no teste: a tela Cartões perde o banner de melhor cartão
+      (vira um selo de estrela no logotipo do cartão) e o botão "Importar fatura via CSV" — a
+      importação fica só no detalhe de cada cartão
+      Também no teste: em Início, "Faturas do mês" vira "Próximas faturas" — um mini plástico na
+      cor de cada cartão ativo, com a fatura mais próxima de vencer (`listNextInvoicePerActiveCard`:
+      a 1ª não paga a partir do mês atual), rolável com 3+ cartões; o
+      card "Saldo do mês" mostra só os gastos (sem a renda) e perde o botão "Editar renda" — a
+      renda continua em Mais → Renda
+      E: ordenação na tela Cartões (chips Nome / Maior fatura / Mais usado — `sortCards`, "mais
+      usado" = nº de compras nos últimos 90 dias; arquivados sempre no fim); `FilterChip` extraído
+      de Compras para `src/components/`; chips e carrosséis horizontais vão de borda a borda (sem
+      cortar no padding); folha do `CardSelect` com fundo esmaecendo no lugar e só a folha subindo
+      E: botão "+" na tela da Fatura abre Nova compra com o cartão e a data já preenchidos — hoje
+      se hoje cai nessa fatura, senão o 1º dia que cai nela (`defaultPurchaseDateForInvoice`,
+      inverso de `resolveInvoicePeriod`, com testes de borda)
+- [X] T153 [US1] Nova/Editar compra: `CardSelect` (campo + lista em folha inferior com logotipo,
+      datas e selo "Melhor hoje") no lugar da fileira de botões de `PaymentFields`; aviso
+      "Melhor hoje" com logotipo (FR-059)
+- [ ] T154 Validação on-device pelo usuário (`quickstart.md` → Cenário 9)
+
 ---
 
 ## Dependencies & Execution Order

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AlertTriangle, ChevronLeft } from 'lucide-react-native';
+import { AlertTriangle, ChevronLeft, RefreshCw } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert } from 'react-native';
 import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
@@ -7,6 +7,7 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 import { Screen } from '@/components/Screen';
 import type { BackupFile } from '@/domain/backup/serializeBackup';
 import { readAndValidateBackupFile, restoreAll } from '@/repositories/backupRepository';
+import { colors } from '@/theme/colors';
 
 export default function BackupConfirmarScreen() {
   const router = useRouter();
@@ -129,6 +130,22 @@ export default function BackupConfirmarScreen() {
                 </XStack>
               ))}
             </YStack>
+
+            {/* FR-060: as imagens não vão no arquivo. */}
+            <XStack
+              backgroundColor="$infoBg"
+              borderRadius="$md"
+              padding={12}
+              gap="$2.5"
+              alignItems="flex-start"
+            >
+              <RefreshCw size={17} color={colors.infoDark} />
+              <Text flex={1} fontSize={12.5} color="$infoDark" lineHeight={19}>
+                Os logotipos de cartões e estabelecimentos não vão no arquivo. Depois de restaurar,
+                eles são baixados de novo em segundo plano quando houver internet. Até lá, aparecem
+                os ícones.
+              </Text>
+            </XStack>
 
             <Button
               onPress={handleConfirm}

@@ -5,6 +5,7 @@ import {
   archiveCard,
   type Card,
   type CardInput,
+  countRecentPurchasesByCard,
   createCard,
   getCard,
   listActiveCards,
@@ -80,4 +81,17 @@ export function useCard(cardId: string | undefined) {
   );
 
   return { card, loading, refresh };
+}
+
+/** Nº de compras recentes por cartão — ordenação "Mais usado" da tela Cartões. */
+export function useCardUsage() {
+  const [usage, setUsage] = useState<Record<string, number>>({});
+
+  useFocusEffect(
+    useCallback(() => {
+      countRecentPurchasesByCard().then(setUsage);
+    }, []),
+  );
+
+  return usage;
 }

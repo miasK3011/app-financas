@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db } from '@/db/client';
@@ -17,6 +17,12 @@ import { allocateInstallmentNumber } from '@/domain/installments/allocateInstall
 import { computeInvoiceDates } from '@/domain/invoices/computeInvoiceDates';
 
 import { deleteEmptyUnpaidInvoices, ensureInvoice } from './invoicesRepository';
+import {
+  adoptLogoPreview,
+  deleteOwnedLogo,
+  downloadLogoPreview,
+  pendingLogoUri,
+} from './logoStore';
 
 export const cardInputSchema = z.object({
   nome: z.string().min(1),
@@ -24,13 +30,20 @@ export const cardInputSchema = z.object({
   diaVencimento: z.number().int().min(1).max(31),
   /** Issue #16 — ver `cartoes.compraNoFechamentoVaiParaProxima` em db/schema.ts. */
   compraNoFechamentoVaiParaProxima: z.boolean(),
+  /** FR-058: domínio do emissor (só para buscar o logotipo) e cor da paleta. */
+  dominio: z.string().nullable().optional(),
+  cor: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .nullable()
+    .optional(),
 });
 
 export type CardInput = z.infer<typeof cardInputSchema>;
 export type Card = typeof cartoes.$inferSelect;
 
 export async function createCard(input: CardInput): Promise<Card> {
-  const { nome, diaFechamento, diaVencimento, compraNoFechamentoVaiParaProxima } =
+  const { nome, diaFechamento, diaVencimento, compraNoFechamentoVaiParaProxima, dominio, cor } =
     cardInputSchema.parse(input);
 
   const [card] = await db
@@ -41,6 +54,8 @@ export async function createCard(input: CardInput): Promise<Card> {
       diaFechamento,
       diaVencimento,
       compraNoFechamentoVaiParaProxima,
+      dominio: dominio ?? null,
+      cor: cor ?? null,
       arquivadoEm: null,
       criadoEm: new Date(),
     })
@@ -111,6 +126,25 @@ export async function listActiveCards(): Promise<Card[]> {
   return db.select().from(cartoes).where(isNull(cartoes.arquivadoEm));
 }
 
+/** Janela de "mais usado" na tela Cartões. */
+export const CARD_USAGE_WINDOW_DAYS = 90;
+
+/** Nº de compras de cada cartão nos últimos `days` dias (ordenação "Mais usado"). */
+export async function countRecentPurchasesByCard(
+  days = CARD_USAGE_WINDOW_DAYS,
+  today: Date = new Date(),
+): Promise<Record<string, number>> {
+  const since = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
+  const rows = await db
+    .select({ cartaoId: compras.cartaoId, total: count() })
+    .from(compras)
+    .where(and(isNotNull(compras.cartaoId), gte(compras.dataCompra, since)))
+    .groupBy(compras.cartaoId);
+  const usage: Record<string, number> = {};
+  for (const row of rows) if (row.cartaoId) usage[row.cartaoId] = row.total;
+  return usage;
+}
+
 /** Todos os cartões, incluindo arquivados — usado na tela Cartões · Main (histórico continua visível). */
 export async function listAllCards(): Promise<Card[]> {
   return db.select().from(cartoes);
@@ -166,6 +200,7 @@ export async function getCardDeletionImpact(id: string): Promise<CardDeletionImp
  * Entradas avulsas vinculadas a compras do cartão só perdem o vínculo.
  */
 export async function deleteCard(id: string): Promise<void> {
+  const card = await getCard(id);
   db.transaction((tx) => {
     const compraIds = tx
       .select({ id: compras.id })
@@ -202,4 +237,35 @@ export async function deleteCard(id: string): Promise<void> {
     tx.delete(lotesImportacao).where(eq(lotesImportacao.cartaoId, id)).run();
     tx.delete(cartoes).where(eq(cartoes.id, id)).run();
   });
+  deleteOwnedLogo(card?.logoCachePath, id);
+}
+
+/**
+ * FR-058: define o logotipo do cartão a partir de uma prévia baixada
+ * (`adoptLogoPreview`), ou remove com `null`. Retorna o URI salvo.
+ */
+export async function saveCardLogo(
+  cardId: string,
+  previewUri: string | null,
+): Promise<string | null> {
+  const savedUri = previewUri ? adoptLogoPreview(cardId, previewUri) : null;
+  const previous = await getCard(cardId);
+  await db.update(cartoes).set({ logoCachePath: savedUri }).where(eq(cartoes.id, cardId));
+  if (previous?.logoCachePath !== savedUri) deleteOwnedLogo(previous?.logoCachePath, cardId);
+  return savedUri;
+}
+
+/** FR-060: sem conexão ao salvar — marca para `refreshMissingLogos` buscar depois. */
+export async function markCardLogoPending(cardId: string): Promise<void> {
+  await db
+    .update(cartoes)
+    .set({ logoCachePath: pendingLogoUri(cardId) })
+    .where(and(eq(cartoes.id, cardId), isNull(cartoes.logoCachePath)));
+}
+
+/** Salvou antes de a prévia terminar: busca e salva em segundo plano. */
+export async function fetchAndCacheCardLogo(cardId: string, dominio: string): Promise<void> {
+  const result = await downloadLogoPreview(dominio);
+  if (result.status === 'found') await saveCardLogo(cardId, result.uri);
+  else if (result.status === 'error') await markCardLogoPending(cardId);
 }

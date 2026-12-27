@@ -7,6 +7,8 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 import { MonthNavigator } from '@/components/MonthNavigator';
 import { Money } from '@/components/Money';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { CardAvatar } from '@/components/CardAvatar';
+import { CardPlate, cardPlateColors } from '@/components/CardPlate';
 import { Screen } from '@/components/Screen';
 import { StatusBadge } from '@/components/StatusBadge';
 import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
@@ -57,6 +59,8 @@ export default function CartaoFaturasScreen() {
   const visibleInvoices = year === undefined ? [] : filterInvoicesForYear(invoices, year, showPaid);
   const paidCount = year === undefined ? 0 : countPaidInYear(invoices, year);
 
+  const plate = cardPlateColors(card?.cor);
+
   return (
     <Screen>
       <XStack alignItems="center" justifyContent="space-between" padding={20} paddingBottom={0}>
@@ -70,6 +74,7 @@ export default function CartaoFaturasScreen() {
             borderWidth={1}
             icon={<ChevronLeft size={18} />}
           />
+          {card && (card.logoCachePath || card.cor) ? <CardAvatar card={card} size={26} /> : null}
           <Text fontFamily="$heading" fontSize={19} fontWeight="600" color="$text">
             {card?.nome ?? 'Cartão'}
           </Text>
@@ -88,37 +93,41 @@ export default function CartaoFaturasScreen() {
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING, gap: 22 }}
       >
-        <XStack
-          backgroundColor="$surface"
-          borderColor="$border"
-          borderWidth={1}
-          borderRadius="$lg"
-          padding={18}
-          alignItems="center"
-          justifyContent="space-between"
-          gap="$3"
-        >
-          <Text fontSize={13} color="$textSecondary">
-            Fecha dia {card?.diaFechamento} · Vence dia {card?.diaVencimento}
-          </Text>
-          {!card?.arquivadoEm && (
-            <Button
-              onPress={() =>
-                router.push({ pathname: '/cartao/importar-csv', params: { cartaoId: cardId } })
-              }
-              size="$3"
-              backgroundColor="$primaryLight"
-              color="$primaryDark"
-              borderWidth={0}
-              borderRadius={999}
-              fontSize={12.5}
-              fontWeight="600"
-              icon={<Upload size={15} color="#234F3E" />}
-            >
-              Importar CSV
-            </Button>
-          )}
-        </XStack>
+        {/* FR-059: "plástico" na cor do cartão, com o logotipo. */}
+        <CardPlate cor={card?.cor} minHeight={118}>
+          <XStack alignItems="center" justifyContent="space-between">
+            <CardAvatar card={card} size={34} ring />
+            <XStack width={30} height={22} borderRadius={5} backgroundColor="#D9C48A" />
+          </XStack>
+          <XStack alignItems="flex-end" justifyContent="space-between" gap="$3">
+            <YStack flex={1}>
+              <Text fontSize={15} fontWeight="700" color={plate.foreground} numberOfLines={1}>
+                {card?.nome}
+              </Text>
+              <Text fontSize={12.5} color={plate.foreground} opacity={0.86}>
+                Fecha dia {card?.diaFechamento} · Vence dia {card?.diaVencimento}
+              </Text>
+            </YStack>
+            {!card?.arquivadoEm && (
+              <Button
+                onPress={() =>
+                  router.push({ pathname: '/cartao/importar-csv', params: { cartaoId: cardId } })
+                }
+                size="$3"
+                backgroundColor={plate.overlay}
+                color={plate.foreground}
+                borderWidth={0}
+                borderRadius={999}
+                fontSize={12.5}
+                fontWeight="700"
+                pressStyle={{ opacity: 0.7, backgroundColor: plate.overlay }}
+                icon={<Upload size={15} color={plate.foreground} />}
+              >
+                Importar CSV
+              </Button>
+            )}
+          </XStack>
+        </CardPlate>
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />

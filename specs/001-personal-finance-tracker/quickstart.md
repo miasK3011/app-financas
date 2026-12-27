@@ -113,9 +113,26 @@ tela Início & Estatísticas (`(tabs)/index.tsx`), vazia.
    dele → essas compras passam a exibir a nova categoria; uma compra com categoria escolhida
    manualmente mantém a sua.
 
+## Cenário 9 — Marca nos cartões (User Story 1)
+
+*(Atualização 2026-12-26 — FR-058, FR-059, FR-060)*
+
+1. Cartões → "+" → tocar no atalho "Nubank" → domínio `nubank.com.br` e cor roxa preenchidos; em
+   ~1 s a prévia do cartão mostra o logotipo. Salvar → a lista mostra o logotipo.
+2. Criar outro cartão sem domínio, só com uma cor → a lista mostra o ícone de cartão sobre a cor.
+   Escolher uma cor clara (ex.: amarelo) → o texto do "plástico" fica escuro.
+3. Abrir o cartão (plástico na cor, logo no cabeçalho), uma fatura (total na cor do cartão),
+   Início (faturas a vencer e "Melhor cartão para comprar hoje" só com o logotipo) e Nova compra
+   (campo "Cartão" abre a lista com logotipos e o selo "Melhor hoje").
+4. Compras → o selo das compras no cartão mostra o logotipo do cartão; Pix continua com o raio.
+5. Modo avião → criar um cartão com domínio → salvar (aviso de sem conexão). Desligar o modo
+   avião e reabrir o app → o logotipo aparece.
+6. Exportar backup → restaurar o mesmo arquivo → a tela de confirmação avisa que os logotipos
+   serão baixados de novo; depois de restaurar, com internet, os logotipos voltam.
+
 ## Critério de "pronto" para este quickstart
 
-Todos os 8 cenários acima devem passar manualmente em um dispositivo Android real antes de
+Todos os 9 cenários acima devem passar manualmente em um dispositivo Android real antes de
 considerar a feature `001-personal-finance-tracker` pronta para revisão — em conjunto com a
 suíte Jest de `app/domain/**` (rodada via `npm test`) cobrindo os mesmos cálculos de forma
 automatizada e determinística.

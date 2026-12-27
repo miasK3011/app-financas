@@ -29,6 +29,12 @@ backups exportados antes dele existir — o `zod` usa `.default(null)`, mesmo tr
 `Cartão.compraNoFechamentoVaiParaProxima` (issue #16). Na restauração, `categorias` já é inserida
 antes de `estabelecimentos`, então a nova FK não muda a ordem.
 
+*(Atualização 2026-12-26 — FR-058/FR-060)* `Cartão.dominio`, `Cartão.logoCachePath` e
+`Cartão.cor` entram no snapshot e são aceitos como ausentes (`.default(null)`). As imagens
+continuam fora do arquivo: depois de `restoreAll`, o repositório dispara `refreshMissingLogos()`
+(sem `await`), que rebaixa os logotipos de cartões e estabelecimentos cujo arquivo não existe
+neste aparelho. A tela `BackupConfirmar` avisa isso antes de restaurar.
+
 ## `validateBackupFile(raw: unknown): { valid: true; file: BackupFile } | { valid: false; reason: string }`
 
 Validado com um schema `zod` antes de qualquer escrita no banco: confere `schemaVersion` é um

@@ -44,6 +44,9 @@ describe('validateBackupFile', () => {
           compraNoFechamentoVaiParaProxima: false,
           arquivadoEm: null,
           criadoEm: new Date('2026-01-01'),
+          dominio: 'nubank.com.br',
+          logoCachePath: null,
+          cor: '#820AD1',
         },
       ],
     };
@@ -102,6 +105,35 @@ describe('validateBackupFile', () => {
     expect(result.valid).toBe(true);
     if (result.valid) {
       expect(result.file.data.cartoes[0].compraNoFechamentoVaiParaProxima).toBe(true);
+    }
+  });
+
+  it('accepts a backup made before card branding existed, defaulting its fields to null (FR-058)', () => {
+    const file = serializeBackup(emptySnapshot);
+    const legacy = {
+      ...JSON.parse(JSON.stringify(file)),
+      data: {
+        ...JSON.parse(JSON.stringify(file.data)),
+        cartoes: [
+          {
+            id: 'card-1',
+            nome: 'Nubank',
+            diaFechamento: 10,
+            diaVencimento: 17,
+            compraNoFechamentoVaiParaProxima: true,
+            arquivadoEm: null,
+            criadoEm: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    };
+    const result = validateBackupFile(legacy);
+    expect(result.valid).toBe(true);
+    if (result.valid) {
+      const [card] = result.file.data.cartoes;
+      expect(card.dominio).toBeNull();
+      expect(card.logoCachePath).toBeNull();
+      expect(card.cor).toBeNull();
     }
   });
 

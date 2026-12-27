@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Button, Text, XStack, YStack } from 'tamagui';
+import { Text, YStack } from 'tamagui';
+
+import { CardSelect } from '@/components/CardSelect';
 
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Stepper } from '@/components/Stepper';
@@ -19,6 +21,8 @@ type Props = {
   dataCompra: Date | undefined;
   /** Conteúdo extra logo abaixo da lista de cartões (ex.: banner "Melhor hoje"). */
   cardExtras?: ReactNode;
+  /** Cartão sugerido para hoje — selo "Melhor hoje" na lista de cartões. */
+  bestCardId?: string;
 };
 
 /**
@@ -38,6 +42,7 @@ export function PaymentFields({
   onChangeParcelasTotal,
   dataCompra,
   cardExtras,
+  bestCardId,
 }: Props) {
   const selectedCard = cards.find((card) => card.id === cartaoId);
   const current =
@@ -67,21 +72,13 @@ export function PaymentFields({
             <Text fontSize={13} color="$textSecondary">
               Cartão
             </Text>
-            <XStack flexWrap="wrap" gap="$2">
-              {cards.map((card) => (
-                <Button
-                  key={card.id}
-                  onPress={() => onChangeCartaoId(card.id)}
-                  size="$3"
-                  backgroundColor={cartaoId === card.id ? '$primary' : '$surface'}
-                  color={cartaoId === card.id ? 'white' : '$text'}
-                  borderColor="$border"
-                  borderWidth={1}
-                >
-                  {card.nome}
-                </Button>
-              ))}
-            </XStack>
+            <CardSelect
+              cards={cards}
+              value={cartaoId}
+              onChange={onChangeCartaoId}
+              error={cartaoError}
+              bestCardId={bestCardId}
+            />
             {cartaoError && (
               <Text fontSize={12} color="$error">
                 Selecione um cartão

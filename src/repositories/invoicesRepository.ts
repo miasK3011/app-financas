@@ -1,5 +1,5 @@
 import { startOfDay } from 'date-fns';
-import { and, eq, gte, inArray, isNull, lt, notInArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt, notInArray } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 
 import { db } from '@/db/client';
@@ -229,6 +229,53 @@ export async function listInvoicesDueInMonth(
     .where(and(gte(faturas.dataVencimento, monthStart), lt(faturas.dataVencimento, monthEnd)));
   const rules = await loadClosingRules();
   return Promise.all(rows.map((invoice) => withTotals(invoice, today, rules)));
+}
+
+export type CardNextInvoice = { cartaoId: string; invoice: InvoiceWithTotals | null };
+
+/**
+ * Início, carrossel de cartões (FR-059): para cada cartão ativo, a
+ * fatura mais próxima de vencer a partir do mês atual — a primeira ainda
+ * não paga (dezembro se houver, senão janeiro…); se todas estiverem
+ * pagas, a primeira. `invoice: null` se o cartão não tem fatura daqui
+ * pra frente. Ordenado pelo vencimento; cartões sem fatura por último.
+ */
+export async function listNextInvoicePerActiveCard(
+  today: Date = new Date(),
+): Promise<CardNextInvoice[]> {
+  const activeCards = await db
+    .select({ id: cartoes.id })
+    .from(cartoes)
+    .where(isNull(cartoes.arquivadoEm));
+  if (activeCards.length === 0) return [];
+  const cardIds = activeCards.map((card) => card.id);
+
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const rows = await db
+    .select()
+    .from(faturas)
+    .where(and(inArray(faturas.cartaoId, cardIds), gte(faturas.dataVencimento, monthStart)))
+    .orderBy(asc(faturas.dataVencimento));
+
+  const chosen = new Map<string, Invoice>();
+  for (const cardId of cardIds) {
+    const ofCard = rows.filter((row) => row.cartaoId === cardId);
+    const next = ofCard.find((row) => !row.pagaEm) ?? ofCard[0];
+    if (next) chosen.set(cardId, next);
+  }
+
+  const rules = await loadClosingRules(cardIds);
+  const result = await Promise.all(
+    cardIds.map(async (cartaoId) => {
+      const invoice = chosen.get(cartaoId);
+      return { cartaoId, invoice: invoice ? await withTotals(invoice, today, rules) : null };
+    }),
+  );
+  return result.sort((a, b) => {
+    if (!a.invoice) return b.invoice ? 1 : 0;
+    if (!b.invoice) return -1;
+    return a.invoice.dataVencimento.getTime() - b.invoice.dataVencimento.getTime();
+  });
 }
 
 /**

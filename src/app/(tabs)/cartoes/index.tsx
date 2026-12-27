@@ -1,15 +1,25 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight, CreditCard, Plus } from 'lucide-react-native';
+import { ArrowDownAZ, Banknote, ChevronRight, Flame, Plus, Star } from 'lucide-react-native';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { Button, Card, ScrollView, Text, XStack, YStack } from 'tamagui';
+import { Card, ScrollView, Text, XStack, YStack } from 'tamagui';
 
+import { CardAvatar } from '@/components/CardAvatar';
+import { FilterChip } from '@/components/FilterChip';
 import { Money } from '@/components/Money';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import { useBestCard } from '@/hooks/useBestCard';
-import { useCards } from '@/hooks/useCards';
+import { CARD_SORT_OPTIONS, type CardSort, sortCards } from '@/domain/cards/sortCards';
+import { useCardUsage, useCards } from '@/hooks/useCards';
 import { useOpenInvoicesByCard, useOpenInvoicesTotal } from '@/hooks/useInvoice';
+
+const SORT_ICONS: Record<CardSort, typeof ArrowDownAZ> = {
+  NOME: ArrowDownAZ,
+  MAIOR_FATURA: Banknote,
+  MAIS_USADO: Flame,
+};
 
 export default function CartoesScreen() {
   const router = useRouter();
@@ -17,7 +27,19 @@ export default function CartoesScreen() {
   const { total, loading: totalLoading } = useOpenInvoicesTotal();
   const { totalsByCard } = useOpenInvoicesByCard();
   const { suggestion: bestCard } = useBestCard();
-  const bestCardName = cards.find((card) => card.id === bestCard?.cardId)?.nome;
+  // FR-059: o melhor cartão do dia ganha um selo de estrela no logotipo
+  // (só faz sentido comparar com mais de um cartão ativo).
+  const activeCount = cards.filter((card) => !card.arquivadoEm).length;
+  const bestCardId = activeCount > 1 ? bestCard?.cardId : undefined;
+
+  const usage = useCardUsage();
+  const [sort, setSort] = useState<CardSort>('NOME');
+  // Chip reage na hora; a reordenação da lista vem logo depois.
+  const deferredSort = useDeferredValue(sort);
+  const sortedCards = useMemo(
+    () => sortCards(cards, deferredSort, totalsByCard, usage),
+    [cards, deferredSort, totalsByCard, usage],
+  );
 
   return (
     <Screen>
@@ -51,36 +73,32 @@ export default function CartoesScreen() {
           )}
         </Card>
 
-        {bestCard && bestCardName && (
-          <Card
-            backgroundColor="$infoBg"
-            borderColor="$border"
-            borderWidth={1}
-            borderRadius="$lg"
-            padding={16}
-          >
-            <Text fontSize={13} color="$infoDark">
-              Melhor cartão para comprar hoje: <Text fontWeight="700">{bestCardName}</Text> (fecha
-              em {bestCard.daysUntilClosing} dias)
-            </Text>
-          </Card>
-        )}
-
-        <Button
-          onPress={() => router.push('/cartao/importar-csv')}
-          backgroundColor="$surface"
-          borderColor="$border"
-          borderWidth={1}
-          color="$primary"
-          fontWeight="700"
-        >
-          Importar fatura via CSV
-        </Button>
-
         <YStack gap="$1">
           <Text fontSize={15} fontWeight="600" color="$text">
             Meus cartões
           </Text>
+
+          {cards.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              marginHorizontal={-20}
+              marginTop="$2"
+              contentContainerStyle={{ paddingHorizontal: 20 }}
+            >
+              <XStack gap="$2">
+                {CARD_SORT_OPTIONS.map((option) => (
+                  <FilterChip
+                    key={option.value}
+                    label={option.label}
+                    Icon={SORT_ICONS[option.value]}
+                    active={sort === option.value}
+                    onPress={() => setSort(option.value)}
+                  />
+                ))}
+              </XStack>
+            </ScrollView>
+          )}
 
           {cardsLoading ? (
             <ActivityIndicator style={{ marginTop: 12 }} />
@@ -90,7 +108,7 @@ export default function CartoesScreen() {
             </Text>
           ) : (
             <YStack marginTop="$3">
-              {cards.map((card, index) => (
+              {sortedCards.map((card, index) => (
                 <XStack
                   key={card.id}
                   paddingVertical={14}
@@ -102,15 +120,27 @@ export default function CartoesScreen() {
                   opacity={card.arquivadoEm ? 0.5 : 1}
                   gap="$3"
                 >
-                  <XStack
-                    width={42}
-                    height={42}
-                    borderRadius="$md"
-                    backgroundColor="$primaryLight"
-                    alignItems="center"
-                    justifyContent="center"
-                  >
-                    <CreditCard size={20} color="#234F3E" />
+                  <XStack position="relative">
+                    <CardAvatar card={card} size={42} shape="square" />
+                    {card.id === bestCardId && (
+                      <XStack
+                        position="absolute"
+                        right={-5}
+                        bottom={-5}
+                        width={20}
+                        height={20}
+                        borderRadius={10}
+                        backgroundColor="$primary"
+                        borderWidth={2}
+                        borderColor="$bg"
+                        alignItems="center"
+                        justifyContent="center"
+                        accessible
+                        accessibilityLabel="Melhor cartão para comprar hoje"
+                      >
+                        <Star size={10} color="white" fill="white" />
+                      </XStack>
+                    )}
                   </XStack>
                   <YStack flex={1}>
                     <Text fontSize={15} fontWeight="600" color="$text">
