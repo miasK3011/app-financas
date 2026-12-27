@@ -12,6 +12,9 @@ export type FormaPagamento = 'CARTAO' | 'PIX';
  * compra. Substitui a unidade por Parcela da feature 002
  * (`specs/003-minha-parte-e-linha-do-tempo/contracts/purchases-timeline.md`).
  */
+/** Marca do cartão (FR-058/FR-059). */
+export type CardBrandRef = { logoCachePath: string | null; cor: string | null };
+
 export type PurchaseListRow = {
   compraId: string;
   descricao: string;
@@ -25,6 +28,8 @@ export type PurchaseListRow = {
   formaPagamento: FormaPagamento;
   /** Presente apenas quando `formaPagamento = 'CARTAO'`. */
   nomeCartao: string | null;
+  /** FR-059: logotipo/cor do cartão, para o selo sobre o avatar. */
+  marcaCartao?: CardBrandRef | null;
   /**
    * Presente apenas quando `Compra.parcelasTotal > 1`. `atual > 1` só
    * acontece em compras importadas via CSV ("Parcela k/N").
@@ -50,6 +55,7 @@ export type ForecastRow = {
   valorResponsabilidade: number;
   formaPagamento: FormaPagamento;
   nomeCartao: string | null;
+  marcaCartao?: CardBrandRef | null;
   /** Presente apenas quando `Compra.parcelasTotal > 1`. */
   parcela: { atual: number; total: number } | null;
   /** `Fatura.dataVencimento` da parcela. */

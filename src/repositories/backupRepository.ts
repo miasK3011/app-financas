@@ -27,6 +27,8 @@ import type { BackupFile, FullDataSnapshot } from '@/domain/backup/serializeBack
 import { serializeBackup } from '@/domain/backup/serializeBackup';
 import { type ValidateBackupResult, validateBackupFile } from '@/domain/backup/validateBackupFile';
 
+import { refreshMissingLogos } from './logoMaintenance';
+
 /** Lê as 17 tabelas por completo — sem paginação (volume de uso pessoal). */
 export async function exportAll(): Promise<BackupFile> {
   const snapshot: FullDataSnapshot = {
@@ -109,6 +111,10 @@ export async function restoreAll(file: BackupFile): Promise<void> {
     if (data.entradasAvulsas.length > 0)
       tx.insert(entradasAvulsas).values(data.entradasAvulsas).run();
   });
+
+  // FR-060: as imagens não vão no backup — rebaixa em segundo plano os
+  // logotipos cujo arquivo não existe neste aparelho.
+  refreshMissingLogos({ resetAttempts: true }).catch(() => {});
 }
 
 /**

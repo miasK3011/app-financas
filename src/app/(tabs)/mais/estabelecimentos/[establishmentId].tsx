@@ -2,29 +2,28 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
 import { ChevronLeft, Trash2 } from 'lucide-react-native';
 import type { ComponentType } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { AppInput } from '@/components/AppInput';
 import { CategoryChips } from '@/components/CategoryChips';
 import { FormCard } from '@/components/FormCard';
+import { LogoLookupStatus } from '@/components/LogoLookupStatus';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { TransactionAvatar } from '@/components/TransactionAvatar';
 import { CATEGORY_ICON_OPTIONS, getIconColors } from '@/domain/shared/categoryIcons';
+import { type LogoState, useLogoPreview } from '@/hooks/useLogoPreview';
 import { type Category, listCategories } from '@/repositories/categoriesRepository';
 import {
   addPattern,
   createEstablishment,
   deletePattern,
-  discardLogoPreview,
-  downloadLogoPreview,
   fetchAndCacheLogo,
   getEstablishment,
-  isLogoLookupAvailable,
   listPatternsForEstablishment,
-  normalizeDomain,
+  markEstablishmentLogoPending,
   type RecognitionPattern,
   saveEstablishmentLogo,
   updateEstablishment,
@@ -33,47 +32,15 @@ import {
 type IconProps = { size?: number; color?: string };
 const icons = LucideIcons as unknown as Record<string, ComponentType<IconProps>>;
 
-const LOGO_LOOKUP_DEBOUNCE_MS = 700;
-
-/**
- * Logotipo mostrado na tela para o domínio digitado. `saved` = é o
- * logotipo já gravado no Estabelecimento (nunca apagado como preview).
- */
-type LogoState =
-  | { status: 'idle' }
-  | { status: 'loading'; host: string }
-  | { status: 'found'; host: string; uri: string; saved: boolean }
-  | { status: 'notFound' | 'error'; host: string };
-
 function LogoPreview({ logo, iconeRespaldo }: { logo: LogoState; iconeRespaldo: string }) {
-  if (logo.status === 'idle') return null;
-
-  const message = {
-    loading: 'Buscando logotipo…',
-    found: 'Logotipo encontrado',
-    notFound: 'Nenhum logotipo encontrado para este domínio — será usado o ícone de respaldo.',
-    error: 'Não foi possível buscar o logotipo agora. Confira a conexão.',
-  }[logo.status];
-
   return (
-    <XStack alignItems="center" gap="$3">
-      {logo.status === 'loading' ? (
-        <YStack width={44} height={44} alignItems="center" justifyContent="center">
-          <ActivityIndicator />
-        </YStack>
-      ) : (
-        <TransactionAvatar
-          size={44}
-          estabelecimento={{
-            logoCachePath: logo.status === 'found' ? logo.uri : null,
-            iconeRespaldo,
-          }}
-        />
+    <LogoLookupStatus
+      logo={logo}
+      notFoundMessage="Nenhum logotipo encontrado para este domínio — será usado o ícone de respaldo."
+      renderAvatar={(uri) => (
+        <TransactionAvatar size={44} estabelecimento={{ logoCachePath: uri, iconeRespaldo }} />
       )}
-      <Text flex={1} fontSize={12.5} color={logo.status === 'found' ? '$text' : '$textTertiary'}>
-        {message}
-      </Text>
-    </XStack>
+    />
   );
 }
 
@@ -98,14 +65,7 @@ export default function EstabelecimentoDetalheScreen() {
   const [patterns, setPatterns] = useState<RecognitionPattern[]>([]);
   const [newPatternText, setNewPatternText] = useState('');
   const [savedId, setSavedId] = useState<string | null>(isNew ? null : establishmentId);
-  const [logo, setLogo] = useState<LogoState>({ status: 'idle' });
-  // Último logo exibido, pra descartar o arquivo de preview ao sair da tela.
-  const logoRef = useRef(logo);
-  // Domínio cujo logotipo já está na tela (ou sendo buscado) — ver efeito de busca abaixo.
-  const requestedHostRef = useRef<string | null>('');
-  useEffect(() => {
-    logoRef.current = logo;
-  }, [logo]);
+  const { logo, showSaved, persist } = useLogoPreview(dominio, !loading);
 
   useFocusEffect(
     useCallback(() => {
@@ -123,88 +83,21 @@ export default function EstabelecimentoDetalheScreen() {
           setCategoriaId(establishment.categoriaId);
           // Com logotipo salvo, só o exibe; com domínio e SEM logotipo
           // (ex.: domínios .br antes da correção), a tela busca de novo.
-          const savedHost = normalizeDomain(establishment.dominio ?? '');
-          if (savedHost && establishment.logoCachePath) {
-            requestedHostRef.current = savedHost;
-            setLogo({
-              status: 'found',
-              host: savedHost,
-              uri: establishment.logoCachePath,
-              saved: true,
-            });
-          }
+          showSaved(establishment.dominio, establishment.logoCachePath);
         }
         setPatterns(patternList);
         setLoading(false);
       });
-    }, [isNew, establishmentId]),
+    }, [isNew, establishmentId, showSaved]),
   );
 
-  // Busca o logotipo enquanto o domínio é digitado (com debounce), sem
-  // buscar de novo um domínio que já está na tela (`requestedHostRef`).
-  const host = normalizeDomain(dominio);
-  useEffect(() => {
-    if (!isLogoLookupAvailable || loading || host === requestedHostRef.current) return;
-    requestedHostRef.current = host;
-    const previous = logoRef.current;
-    if (previous.status === 'found' && !previous.saved) discardLogoPreview(previous.uri);
-    if (!host) {
-      setLogo({ status: 'idle' });
-      return;
-    }
-
-    let done = false;
-    let cancelled = false;
-    setLogo({ status: 'loading', host });
-    const timer = setTimeout(async () => {
-      const result = await downloadLogoPreview(host);
-      done = true;
-      if (cancelled) {
-        if (result.status === 'found') discardLogoPreview(result.uri);
-        return;
-      }
-      setLogo(
-        result.status === 'found'
-          ? { status: 'found', host, uri: result.uri, saved: false }
-          : { status: result.status, host },
-      );
-    }, LOGO_LOOKUP_DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      // Busca interrompida: permite que a próxima execução busque de novo.
-      if (!done) requestedHostRef.current = null;
-    };
-  }, [host, loading]);
-
-  useEffect(
-    () => () => {
-      const last = logoRef.current;
-      if (last.status === 'found' && !last.saved) discardLogoPreview(last.uri);
-    },
-    [],
-  );
-
-  /**
-   * Aplica ao Estabelecimento o logotipo que está na tela: o preview
-   * baixado, nenhum (domínio vazio ou sem logotipo) ou — se o usuário
-   * salvou antes da busca terminar — busca em segundo plano.
-   */
-  const persistLogo = async (id: string) => {
-    if (logo.status === 'loading') {
-      fetchAndCacheLogo(id, logo.host).catch(() => {});
-      return;
-    }
-    if (logo.status === 'found') {
-      if (logo.saved) return;
-      const uri = await saveEstablishmentLogo(id, logo.uri);
-      if (uri) setLogo({ ...logo, uri, saved: true });
-      return;
-    }
-    // Erro de rede: mantém o que já estava salvo.
-    if (logo.status === 'error') return;
-    await saveEstablishmentLogo(id, null);
-  };
+  /** Aplica ao Estabelecimento o logotipo que está na tela (ver `useLogoPreview`). */
+  const persistLogo = (id: string) =>
+    persist({
+      save: (previewUri) => saveEstablishmentLogo(id, previewUri),
+      markPending: () => markEstablishmentLogoPending(id),
+      fetchInBackground: (host) => fetchAndCacheLogo(id, host),
+    });
 
   const canSave = nomeExibicao.trim().length > 0;
 

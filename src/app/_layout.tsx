@@ -23,6 +23,7 @@ import { TamaguiProvider } from 'tamagui';
 import { db } from '@/db/client';
 import migrations from '@/db/migrations/migrations';
 import { seedPredefinedCategories } from '@/db/seed';
+import { refreshMissingLogos } from '@/repositories/logoMaintenance';
 import { generatePendingCharges } from '@/repositories/subscriptionsRepository';
 import tamaguiConfig from '@/theme/tamagui.config';
 
@@ -65,6 +66,8 @@ export default function RootLayout() {
     generatePendingCharges().catch((error) => {
       console.error('[assinaturas] falha ao gerar cobranças pendentes', error);
     });
+    // FR-060: move logotipos do cache legado e rebaixa os que sumiram.
+    refreshMissingLogos().catch(() => {});
   }, [seedReady]);
 
   const error = migrationError ?? seedError ?? fontError;

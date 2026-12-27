@@ -2,10 +2,12 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import {
+  type CardNextInvoice,
   type InvoiceWithTotals,
   getInvoiceWithTotals,
   listInvoicesDueInMonth,
   listInvoicesForCardWithTotals,
+  listNextInvoicePerActiveCard,
   listOpenInvoicesWithTotals,
   markInvoiceAsPaid,
   unmarkInvoiceAsPaid,
@@ -171,4 +173,24 @@ export function useInvoicesDueInMonth(year: number, month: number) {
   );
 
   return { invoices, loading, refresh };
+}
+
+/** Início, carrossel de cartões: a próxima fatura de cada cartão ativo (FR-059). */
+export function useNextInvoicePerCard() {
+  const [items, setItems] = useState<CardNextInvoice[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setItems(await listNextInvoicePerActiveCard());
+    setLoading(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  return { items, loading, refresh };
 }

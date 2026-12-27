@@ -9,6 +9,7 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 import { z } from 'zod';
 
 import { AppInput } from '@/components/AppInput';
+import { CardAvatar } from '@/components/CardAvatar';
 import { DateField } from '@/components/DateField';
 import { FormCard } from '@/components/FormCard';
 import { IconAvatar } from '@/components/IconAvatar';
@@ -62,6 +63,13 @@ const formSchema = z
 
 type FormValues = z.infer<typeof formSchema>;
 
+/** `"2027-01-15"` → data local (sem fuso); `undefined` se ausente/inválida. */
+function parseDateParam(value: string | undefined): Date | undefined {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return undefined;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
 export default function NovaCompraScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -73,6 +81,8 @@ export default function NovaCompraScreen() {
     categoriaIcone?: string;
     estabelecimentoId?: string;
     estabelecimentoNome?: string;
+    /** `AAAA-MM-DD` — vinda de uma fatura (data que faz a compra cair nela). */
+    dataCompra?: string;
   }>();
   const { cards } = useCards();
   const { suggestion: bestCard } = useBestCard();
@@ -108,7 +118,7 @@ export default function NovaCompraScreen() {
     defaultValues: {
       descricao: '',
       valorCentavos: undefined,
-      dataCompra: new Date(),
+      dataCompra: parseDateParam(params.dataCompra) ?? new Date(),
       formaPagamento: params.formaPagamento ?? (params.cartaoId ? 'CARTAO' : 'PIX'),
       cartaoId: params.cartaoId,
       parcelasTotal: 1,
@@ -326,6 +336,7 @@ export default function NovaCompraScreen() {
             parcelasTotal={parcelasTotal}
             onChangeParcelasTotal={(next) => setValue('parcelasTotal', next)}
             dataCompra={dataCompra}
+            bestCardId={cards.length > 1 ? bestCard?.cardId : undefined}
             cardExtras={
               cards.length > 1 &&
               bestCard &&
@@ -333,16 +344,20 @@ export default function NovaCompraScreen() {
                 <XStack
                   alignItems="center"
                   justifyContent="space-between"
+                  gap="$2"
                   backgroundColor="$infoBg"
                   borderRadius="$md"
-                  paddingHorizontal={12}
-                  paddingVertical={10}
+                  paddingLeft={8}
+                  paddingRight={4}
+                  paddingVertical={6}
                   marginTop="$1"
                 >
-                  <Text fontSize={12} color="$infoDark" flex={1}>
+                  <CardAvatar card={cards.find((card) => card.id === bestCard.cardId)} size={24} />
+                  <Text fontSize={12.5} color="$infoDark" flex={1}>
                     Melhor hoje:{' '}
-                    {cards.find((card) => card.id === bestCard.cardId)?.nome ?? 'outro cartão'}{' '}
-                    (fecha em {bestCard.daysUntilClosing} dias)
+                    <Text fontSize={12.5} fontWeight="700" color="$infoDark">
+                      {cards.find((card) => card.id === bestCard.cardId)?.nome ?? 'outro cartão'}
+                    </Text>
                   </Text>
                   <Button
                     onPress={() => setValue('cartaoId', bestCard.cardId)}

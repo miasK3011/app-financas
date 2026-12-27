@@ -97,3 +97,13 @@
   `data-model.md`. Corrigido no caminho o logotipo de domínios `.br` (`research.md`) e atualizado
   o Expo SDK 57 → 58 (T145). Testado pelo usuário no aparelho, sem problemas no que foi verificado (T146). Checklist revalidado —
   todos os itens continuam passando, nenhum `[NEEDS CLARIFICATION]` restante.
+- 2026-12-26: **marca nos cartões** (pedido do usuário, emenda em User Story 1 em vez de spec
+  nova — mesma precedência da FR-056/FR-057): FR-058 (domínio do emissor com prévia de logotipo +
+  cor manual em paleta fixa, atalhos locais para emissores comuns, contraste automático do texto),
+  FR-059 (onde o logotipo/cor do cartão aparece) e FR-060 (logotipos no armazenamento permanente,
+  re-download em segundo plano quando o arquivo sumir ou após restaurar backup), cenários 4–7 de
+  US1 e campos opcionais na entidade Cartão. Decisão do usuário: a cor NÃO vem do Brandfetch — a
+  API de marcas com cores tem só 100 requisições não renováveis no plano gratuito; o logotipo
+  continua vindo da CDN pública (uma requisição por domínio, resultado guardado no aparelho).
+  Prévia de todas as telas impactadas gerada com Impeccable antes da implementação. Checklist
+  revalidado — nenhum `[NEEDS CLARIFICATION]` restante.

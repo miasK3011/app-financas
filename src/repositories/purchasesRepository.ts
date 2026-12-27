@@ -798,6 +798,8 @@ export async function listPurchasesForMonth(
       compra: compras,
       categoria: { icone: categorias.icone, nome: categorias.nome },
       cartaoNome: cartoes.nome,
+      cartaoLogo: cartoes.logoCachePath,
+      cartaoCor: cartoes.cor,
       parteUsuario: sql<number>`coalesce(sum(${parcelas.valorResponsabilidade}), ${compras.valorTotalOriginal})`,
     })
     .from(compras)
@@ -808,7 +810,7 @@ export async function listPurchasesForMonth(
     .groupBy(compras.id)
     .orderBy(desc(compras.dataCompra), desc(compras.criadoEm));
 
-  return rows.map(({ compra, categoria, cartaoNome, parteUsuario }) => {
+  return rows.map(({ compra, categoria, cartaoNome, cartaoLogo, cartaoCor, parteUsuario }) => {
     const valorResponsabilidade = Number(parteUsuario);
     return {
       compraId: compra.id,
@@ -819,6 +821,10 @@ export async function listPurchasesForMonth(
       isSplit: valorResponsabilidade < compra.valorTotalOriginal,
       formaPagamento: compra.formaPagamento,
       nomeCartao: compra.formaPagamento === 'CARTAO' ? (cartaoNome ?? 'Cartão') : null,
+      marcaCartao:
+        compra.formaPagamento === 'CARTAO'
+          ? { logoCachePath: cartaoLogo ?? null, cor: cartaoCor ?? null }
+          : null,
       parcelas:
         compra.parcelasTotal > 1
           ? { atual: compra.parcelaAtual, total: compra.parcelasTotal }
@@ -859,28 +865,34 @@ export async function listForecastInvoicesForMonth(
   return Promise.all(
     invoices.map(async (invoice) => {
       const [card] = await db
-        .select({ nome: cartoes.nome })
+        .select({ nome: cartoes.nome, logoCachePath: cartoes.logoCachePath, cor: cartoes.cor })
         .from(cartoes)
         .where(eq(cartoes.id, invoice.cartaoId));
       const cartaoNome = card?.nome ?? 'Cartão';
+      const marcaCartao = card ? { logoCachePath: card.logoCachePath, cor: card.cor } : null;
       const purchaseRows = await listPurchasesForInvoice(invoice.id);
 
-      const rows = purchaseRows.map((row) =>
-        toForecastRow(
-          {
-            id: row.parcelaId,
-            compraId: row.compra.id,
-            faturaId: invoice.id,
-            numero: row.numero,
-            valor: row.valor,
-            valorResponsabilidade: row.valorResponsabilidade,
-          },
-          row.compra,
-          row.categoria,
-          cartaoNome,
-          invoice.dataVencimento,
-        ),
-      );
+      const rows = purchaseRows
+        .map((row) =>
+          toForecastRow(
+            {
+              id: row.parcelaId,
+              compraId: row.compra.id,
+              faturaId: invoice.id,
+              numero: row.numero,
+              valor: row.valor,
+              valorResponsabilidade: row.valorResponsabilidade,
+            },
+            row.compra,
+            row.categoria,
+            cartaoNome,
+            invoice.dataVencimento,
+          ),
+        )
+        .map((row) => ({
+          ...row,
+          marcaCartao: row.formaPagamento === 'CARTAO' ? marcaCartao : null,
+        }));
 
       return { cartaoNome, dataVencimento: invoice.dataVencimento, rows };
     }),

@@ -104,19 +104,26 @@ export default function EditarCartaoScreen() {
         </Text>
       </XStack>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 28 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 20, gap: 28 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <CardForm
           initialValues={{
             nome: card.nome,
             diaFechamento: card.diaFechamento,
             diaVencimento: card.diaVencimento,
             compraNoFechamentoVaiParaProxima: card.compraNoFechamentoVaiParaProxima,
+            dominio: card.dominio,
+            cor: card.cor,
           }}
+          initialLogoUri={card.logoCachePath}
           submitLabel="Salvar alterações"
           onSubmit={async (data) => {
             await updateCard(card.id, data);
-            router.back();
+            return card.id;
           }}
+          onSaved={() => router.back()}
         />
 
         <YStack borderTopWidth={1} borderColor="$border" paddingTop="$3" gap="$1">

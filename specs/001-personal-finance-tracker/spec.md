@@ -32,6 +32,21 @@ na fatura mensal correta com o valor certo.
    fechamento), **Then** o valor entra na fatura que fecha nesse mesmo dia 10 (não na próxima).
 3. **Given** o mesmo cartão, **When** o usuário registra uma compra no dia 11 (um dia após o
    fechamento), **Then** o valor só aparece na fatura do ciclo seguinte.
+4. *(Atualização 2026-12-26)* **Given** a tela de novo cartão, **When** o usuário toca num
+   emissor sugerido (ex.: "Nubank"), **Then** o domínio e a cor do cartão são preenchidos a partir
+   de uma tabela interna do app, e a prévia do cartão mostra o logotipo assim que a busca termina
+   (FR-058).
+5. *(Atualização 2026-12-26)* **Given** um cartão com domínio cujo logotipo foi encontrado,
+   **When** o usuário abre Cartões, Início, Nova compra, Compras, o detalhe do cartão ou uma
+   fatura, **Then** o logotipo identifica o cartão em todas essas telas, mesmo sem internet
+   (FR-059).
+6. *(Atualização 2026-12-26)* **Given** um cartão sem domínio (ou cujo domínio não tem logotipo)
+   e com uma cor escolhida, **When** o cartão é exibido, **Then** aparece o ícone de cartão sobre a
+   cor escolhida, com texto/ícone em branco ou escuro conforme o contraste exigir (FR-058/FR-059).
+7. *(Atualização 2026-12-26)* **Given** um backup restaurado em outro aparelho (ou arquivos de
+   logotipo apagados pelo sistema), **When** o app volta a ter internet, **Then** os logotipos de
+   cartões e estabelecimentos são baixados de novo em segundo plano a partir do domínio salvo,
+   sem bloquear o uso; até lá, aparecem os ícones/cores de respaldo (FR-060).
 
 ---
 
@@ -642,11 +657,36 @@ compra e conferindo que a responsabilidade é recalculada automaticamente.
   digitação) e exibir uma prévia do avatar resultante — logotipo encontrado, ícone de respaldo
   quando não há logotipo, ou aviso de falha de conexão —, salvando ao confirmar exatamente o que
   a prévia mostra. A busca segue as mesmas garantias da FR-036 (best-effort, nunca bloqueante).
+- **FR-058** *(Atualização 2026-12-26)*: O sistema DEVE permitir definir, opcionalmente, a marca
+  de cada cartão: um domínio do emissor (com busca e prévia do logotipo durante a digitação, nas
+  mesmas regras da FR-057) e uma cor escolhida manualmente numa paleta fixa (ou "padrão do app").
+  O app DEVE oferecer atalhos para emissores comuns que preenchem domínio e cor a partir de uma
+  tabela local, sem chamada de rede extra. A cor de texto/ícone sobre a cor do cartão DEVE ser
+  escolhida automaticamente (branco ou escuro) para manter contraste mínimo de 4,5:1. A cor da
+  marca NUNCA é obtida de serviço externo (a API de marcas com cores tem cota não renovável).
+- **FR-059** *(Atualização 2026-12-26)*: Onde um cartão é identificado visualmente — lista de
+  Cartões, detalhe do cartão, fatura, Início (faturas a vencer e melhor cartão), seleção de cartão
+  em Nova/Editar compra e o selo de forma de pagamento na lista de Compras —, o sistema DEVE
+  exibir o logotipo do cartão; sem logotipo, o ícone de cartão sobre a cor escolhida; sem
+  nenhum dos dois, a aparência atual. No detalhe do cartão e no total da fatura, o bloco
+  principal assume a cor do cartão. O destaque "Melhor cartão para comprar hoje" do Início mostra
+  só o logotipo e esse título (o nome do cartão aparece apenas quando não há logotipo, e continua
+  disponível para leitores de tela). Em Nova/Editar compra, a escolha do cartão passa a ser um
+  campo de seleção que abre a lista de cartões (logotipo, nome, datas, selo "Melhor hoje") em
+  vez de uma fileira de botões.
+- **FR-060** *(Atualização 2026-12-26)*: Logotipos baixados (de cartões e de estabelecimentos)
+  DEVEM ficar no armazenamento permanente do app, não em área de cache que o sistema operacional
+  possa limpar. Sempre que um logotipo salvo estiver ausente no aparelho — arquivo apagado ou
+  backup restaurado em outro aparelho — e houver domínio, o sistema DEVE baixá-lo novamente em
+  segundo plano (best-effort, sem bloquear, uma tentativa por item por sessão), respeitando as
+  garantias da FR-036. O arquivo de backup continua sem as imagens; a tela de confirmação de
+  restauração DEVE avisar que os logotipos serão baixados novamente.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Cartão**: representa um cartão de crédito do usuário — nome, dia de fechamento, dia de
-  vencimento, e se está ativo ou arquivado.
+  vencimento, e se está ativo ou arquivado. *(Atualização 2026-12-26: domínio do emissor,
+  logotipo em cache local e cor escolhida, todos opcionais — FR-058.)*
 - **Fatura**: representa o ciclo mensal de cobrança de um cartão específico — mês/ano de
   referência, data de fechamento, data de vencimento e o valor total resultante da soma de suas
   parcelas/compras.

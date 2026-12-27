@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { CreditCard, Plus, User, Users, Zap } from 'lucide-react-native';
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { Card, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { DayGroupHeader } from '@/components/DayGroupHeader';
+import { FilterChip } from '@/components/FilterChip';
 import { MonthNavigator } from '@/components/MonthNavigator';
 import { Money } from '@/components/Money';
 import { PurchaseAvatar } from '@/components/PaymentMethodBadge';
@@ -21,7 +22,7 @@ import {
 } from '@/domain/purchasesOverview/filters';
 import { groupByDay } from '@/domain/purchasesOverview/groupByDay';
 import { computeBreakdown } from '@/domain/purchasesOverview/paymentBreakdown';
-import type { FormaPagamento } from '@/domain/purchasesOverview/types';
+import type { CardBrandRef, FormaPagamento } from '@/domain/purchasesOverview/types';
 import {
   useForecastInvoices,
   useMonthPurchases,
@@ -62,50 +63,13 @@ function shiftMonth(year: number, month: number, delta: number): { year: number;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
 
-/**
- * Chip de filtro com retorno visual imediato no toque (`pressStyle`) —
- * independente do recálculo da lista, que é adiado (`useDeferredValue`).
- */
-const FilterChip = memo(function FilterChip({
-  label,
-  active,
-  Icon,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  Icon?: typeof CreditCard;
-  onPress: () => void;
-}) {
-  return (
-    <XStack
-      alignItems="center"
-      gap="$2"
-      paddingVertical={8}
-      paddingHorizontal={14}
-      borderRadius={999}
-      borderWidth={1}
-      borderColor={active ? '$primaryLight' : '$border'}
-      backgroundColor={active ? '$primaryLight' : '$surface'}
-      pressStyle={{ opacity: 0.6, scale: 0.96 }}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-    >
-      {Icon && <Icon size={14} color={active ? colors.primaryDark : colors.textSecondary} />}
-      <Text fontSize={12.5} fontWeight="600" color={active ? '$primaryDark' : '$textSecondary'}>
-        {label}
-      </Text>
-    </XStack>
-  );
-});
-
 type RowView = {
   compraId: string;
   descricao: string;
   categoria: { icone: string; nome: string } | null;
   formaPagamento: FormaPagamento;
   nomeCartao: string | null;
+  marcaCartao?: CardBrandRef | null;
   valor: number;
   valorResponsabilidade: number;
   /** "4x" (compra parcelada na linha do tempo), "k/N" (parcela/CSV) ou nada. */
@@ -129,7 +93,11 @@ function PurchaseRow({ row, isFirst }: { row: RowView; isFirst: boolean }) {
       gap="$3"
       onPress={() => router.push(`/compra/${row.compraId}`)}
     >
-      <PurchaseAvatar categoria={row.categoria} formaPagamento={row.formaPagamento} />
+      <PurchaseAvatar
+        categoria={row.categoria}
+        formaPagamento={row.formaPagamento}
+        marcaCartao={row.marcaCartao}
+      />
       <YStack flex={1} gap={2}>
         <XStack alignItems="center" gap="$1.5">
           <Text fontSize={14} fontWeight="600" color="$text" flexShrink={1} numberOfLines={1}>
@@ -380,7 +348,13 @@ export default function ComprasScreen() {
         </Card>
 
         {!isForecast && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          // Vai de borda a borda da tela: os chips não são cortados no padding.
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            marginHorizontal={-20}
+            contentContainerStyle={{ paddingHorizontal: 20 }}
+          >
             <XStack gap="$2">
               <FilterChip
                 label="Todos"

@@ -35,6 +35,12 @@ export const cartoes = sqliteTable('cartoes', {
     .default(true),
   arquivadoEm: integer('arquivado_em', { mode: 'timestamp_ms' }),
   criadoEm: integer('criado_em', { mode: 'timestamp_ms' }).notNull(),
+  // FR-058: marca do cartão (opcional). `dominio` só serve para buscar o
+  // logotipo; `logoCachePath` segue as regras de `estabelecimentos`
+  // (ver repositories/logoStore.ts); `cor` é `#RRGGBB` da paleta fixa.
+  dominio: text('dominio'),
+  logoCachePath: text('logo_cache_path'),
+  cor: text('cor'),
 });
 
 // ---------------------------------------------------------------------------

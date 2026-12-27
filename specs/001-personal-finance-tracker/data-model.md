@@ -15,6 +15,13 @@ flutuante em somas de fatura/saldo — FR-011, FR-015, SC-003).
 | `diaVencimento` | integer NOT NULL | 1–31; mesmo clamp |
 | `arquivadoEm` | integer nullable | timestamp; `NULL` = ativo. Cartão arquivado some das opções de nova compra e da sugestão de melhor cartão (FR-025), mas suas faturas continuam existindo |
 | `criadoEm` | integer NOT NULL | |
+| `dominio` | text nullable | *(Atualização 2026-12-26, migration `0003`)* domínio do emissor (ex.: `nubank.com.br`), usado só para buscar o logotipo (FR-058) |
+| `logoCachePath` | text nullable | *(idem)* URI local do logotipo em `document/logos/<id>-<timestamp>.<ext>`; `NULL` sem domínio ou quando o domínio não tem logotipo. Um URI cujo arquivo não existe (backup de outro aparelho, arquivo apagado, salvo offline como `logos/<id>-pending`) significa "baixar de novo" (FR-060) |
+| `cor` | text nullable | *(idem)* `#RRGGBB` de uma paleta fixa (`CARD_COLOR_OPTIONS`); `NULL` = aparência padrão do app. Nunca vem de serviço externo (FR-058) |
+
+*(Atualização 2026-12-26)* A cor de texto/ícone sobre `cor` não é armazenada: é derivada por
+`readableTextColor(cor)` (branco ou `$text`, o que der contraste ≥ 4,5:1). Os atalhos de emissor
+(`CARD_BRAND_PRESETS`: nome, domínio e cor) são uma tabela no código, não no banco.
 
 Relacionamentos: 1 Cartão → N Fatura; 1 Cartão → N Compra (`formaPagamento = CARTAO`); 1 Cartão → N
 Assinatura (`formaPagamento = CARTAO`).
@@ -244,7 +251,7 @@ reatribuir explicitamente). *(Atualização 2026-12-26)* O mesmo `UPDATE` para `
 | `nomeExibicao` | text NOT NULL | |
 | `iconeRespaldo` | text NOT NULL | nome do ícone lucide (obrigatório no cadastro) |
 | `dominio` | text nullable | usado para busca de logotipo |
-| `logoCachePath` | text nullable | caminho local do logotipo baixado (`expo-file-system`); `NULL` até a primeira busca bem-sucedida. *(Atualização 2026-12-26)* arquivo `cache/logos/<id>-<timestamp>.<ext>` — `NULL` também quando o domínio é removido ou não tem logotipo (FR-057) |
+| `logoCachePath` | text nullable | caminho local do logotipo baixado (`expo-file-system`); `NULL` até a primeira busca bem-sucedida. *(Atualização 2026-12-26)* arquivo `cache/logos/<id>-<timestamp>.<ext>` (*Atualização 2026-12-26, FR-060*: passa para `document/logos/…`, migrado/rebaixado por `refreshMissingLogos`) — `NULL` também quando o domínio é removido ou não tem logotipo (FR-057) |
 | `categoriaId` | text FK nullable → Categoria | *(Atualização 2026-12-26, migration `0002`)* categoria padrão herdada pelas Compras sem categoria (FR-056) |
 | `criadoEm` | integer NOT NULL | usado como desempate de prioridade de matching (Assumption) |
 

@@ -25,6 +25,10 @@ const cartaoSchema = z.object({
   compraNoFechamentoVaiParaProxima: z.boolean().default(true),
   arquivadoEm: z.coerce.date().nullable(),
   criadoEm: z.coerce.date(),
+  // FR-058 — ausentes em backups anteriores à marca do cartão.
+  dominio: z.string().nullable().default(null),
+  logoCachePath: z.string().nullable().default(null),
+  cor: z.string().nullable().default(null),
 });
 
 const estabelecimentoSchema = z.object({
