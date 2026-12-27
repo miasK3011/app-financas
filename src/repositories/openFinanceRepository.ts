@@ -14,6 +14,7 @@ import {
   sincronizacoes,
 } from '@/db/schema';
 import { canStartMidway } from '@/domain/installments/anchorInstallment';
+import { bankName, isGenericBankName } from '@/domain/openFinance/bankName';
 import { classifyTransaction, toBankEntry } from '@/domain/openFinance/bankEntry';
 import { describeSyncError, type SyncErrorCode } from '@/domain/openFinance/errorMessages';
 import { continuesPlan, groupInstallments } from '@/domain/openFinance/groupInstallments';
@@ -116,7 +117,7 @@ export async function addConnection(rawItemId: string): Promise<AddConnectionRes
   if (!ITEM_ID.test(itemId)) throw new PersonalServerError('NAO_ENCONTRADO');
   const connection = await fetchConnection(await requireAccess(), itemId);
   const cards = cardAccounts(connection).length;
-  const base = { instituicao: connection.instituicao, cartoes: cards };
+  const base = { instituicao: bankName(connection) ?? 'Banco', cartoes: cards };
 
   const existing = db.select().from(conexoesExternas).all();
   const same = existing.find((row) => row.itemId === itemId);
@@ -124,11 +125,29 @@ export async function addConnection(rawItemId: string): Promise<AddConnectionRes
     db.transaction((tx) => refreshConnection(tx, same.id, connection));
     return { tipo: 'JA_EXISTIA', conexaoId: same.id, ...base };
   }
-  const sameBank = existing.find((row) => row.instituicao === connection.instituicao);
+  const sameBank = findSameBank(existing, connection);
   if (sameBank) {
     return { tipo: 'MESMO_BANCO', conexaoId: sameBank.id, ...base, nova: connection };
   }
   return { tipo: 'ADICIONADA', conexaoId: insertConnection(connection), ...base };
+}
+
+/**
+ * Reconectado = tem um cartão igual (nome e final) ou o mesmo nome de banco.
+ * O nome do conector não conta: pelo Meu Pluggy ele é igual em todos.
+ */
+function findSameBank(existing: BankConnection[], connection: Connection) {
+  const cards = cardAccounts(connection);
+  const known = db.select().from(contasExternas).all();
+  const match = known.find((conta) =>
+    cards.some((card) => card.final && card.final === conta.final && card.nome === conta.nome),
+  );
+  return (
+    existing.find((row) => row.id === match?.conexaoId) ??
+    (isGenericBankName(connection.instituicao)
+      ? undefined
+      : existing.find((row) => row.instituicao === connection.instituicao))
+  );
 }
 
 /** Também usada quando a pessoa tem mesmo duas contas no mesmo banco. */
@@ -139,7 +158,7 @@ export function insertConnection(connection: Connection): string {
       .values({
         id,
         itemId: connection.itemId.toLowerCase(),
-        instituicao: connection.instituicao,
+        instituicao: bankName(connection) ?? 'Banco',
         situacao: connection.situacao,
         autorizacaoVenceEm: parseDate(connection.autorizacaoVenceEm),
         criadoEm: new Date(),
@@ -193,7 +212,8 @@ export async function replaceConnection(conexaoId: string, connection: Connectio
 function refreshConnection(tx: DbExecutor, conexaoId: string, connection: Connection): void {
   tx.update(conexoesExternas)
     .set({
-      instituicao: connection.instituicao,
+      // Autorização vencida vem sem cartões: fica o nome que já estava.
+      instituicao: bankName(connection) ?? undefined,
       situacao: connection.situacao,
       autorizacaoVenceEm: parseDate(connection.autorizacaoVenceEm),
     })

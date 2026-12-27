@@ -21,6 +21,7 @@ export type PluggyAccount = {
   name?: string | null;
   marketingName?: string | null;
   number?: string | null;
+  bankData?: { transferNumber?: string | null } | null;
 };
 export type PluggyTransaction = {
   id: string;

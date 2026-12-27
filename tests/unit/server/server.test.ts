@@ -175,6 +175,23 @@ describe('dados', () => {
     });
   });
 
+  it.each([
+    ['MeuPluggy', '260/0001/98765-4', 'Nubank'],
+    ['MeuPluggy', '77/0001/98765-4', 'Inter'],
+    ['MeuPluggy', '999/0001/98765-4', 'MeuPluggy'],
+    ['MeuPluggy', null, 'MeuPluggy'],
+    ['Banco Fictício', '260/0001/98765-4', 'Banco Fictício'],
+  ])('conector %s com conta %s vira %s', async (name, transferNumber, esperado) => {
+    respond = (url) => {
+      if (url.endsWith('/auth')) return {};
+      if (url.includes('/items/')) return { body: { id: ITEM, connector: { name } } };
+      return { body: { results: [{ id: 'c2', type: 'BANK', bankData: { transferNumber } }] } };
+    };
+    const { body } = await call(`/v1/connections/${ITEM}`);
+    expect(body.instituicao).toBe(esperado);
+    expect(JSON.stringify(body)).not.toContain('98765');
+  });
+
   it('transações: converte, descarta dados de terceiros e devolve só o cursor', async () => {
     const extra = {
       paymentData: { payer: { documentNumber: { value: '11122233344' } } },

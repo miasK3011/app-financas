@@ -38,6 +38,10 @@ type Connection = {
 | `WAITING_USER_INPUT`, `WAITING_USER_ACTION`, outros `LOGIN_ERROR`, `USER_AUTHORIZATION_PENDING` | `ACAO_NECESSARIA` |
 | Outros `OUTDATED` e qualquer valor desconhecido | `ERRO_NO_BANCO` |
 
+`instituicao` é o nome do conector. Quando ele é `MeuPluggy` (igual para todo banco), vale o banco do
+código COMPE no início de `bankData.transferNumber`; sem conta corrente ou com código desconhecido,
+fica `MeuPluggy` e o app mostra o nome dos cartões.
+
 `final` só vem para cartão. Número de conta corrente nunca é enviado.
 
 ### `GET /v1/accounts/{accountId}/transactions?from=AAAA-MM-DD[&cursor=…]`

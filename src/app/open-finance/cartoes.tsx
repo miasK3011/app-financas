@@ -188,7 +188,7 @@ export default function AssociarCartoesScreen() {
         <ScrollView contentContainerStyle={{ padding: 20, flexGrow: 1 }}>
           <Text fontSize={14.5} lineHeight={22} color="$textSecondary" marginBottom={8}>
             {contas.length > 0
-              ? `Qual cartão do app recebe as compras de cada cartão do ${connection?.conexao.instituicao}?`
+              ? 'Qual cartão do app recebe as compras de cada cartão deste banco?'
               : 'Nenhum cartão de crédito neste banco.'}
           </Text>
           {choices.map(({ conta, choice }, index) => {

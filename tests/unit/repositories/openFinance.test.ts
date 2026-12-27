@@ -446,6 +446,41 @@ describe('conexões', () => {
     expect(await sync(tx('outro-id'))).toEqual(summaryOf(0));
   });
 
+  describe('pelo Meu Pluggy, que dá o mesmo nome a todos', () => {
+    const viaMeuPluggy = (itemId: string, id: string, nome: string, final: string) =>
+      connection({
+        itemId,
+        instituicao: 'MeuPluggy',
+        contas: [{ id, tipo: 'CARTAO', nome, final }],
+      });
+    beforeEach(async () => {
+      await disconnect();
+      mockAccess = { url: 'https://exemplo.workers.dev', token: 'chave' };
+      fetchConnection.mockResolvedValue(viaMeuPluggy(ITEM, 'c1', 'Platinum', '1234'));
+      await addConnection(ITEM);
+    });
+
+    it('outro banco entra direto, com nome próprio', async () => {
+      fetchConnection.mockResolvedValue(viaMeuPluggy(OTHER_ITEM, 'c2', 'Gold', '5678'));
+      expect((await addConnection(OTHER_ITEM)).tipo).toBe('ADICIONADA');
+      const names = (await listConnections()).map(({ conexao }) => conexao.instituicao);
+      expect(names.sort()).toEqual(['Gold, final 5678', 'Platinum, final 1234']);
+    });
+
+    it('o mesmo cartão com outro código ainda pergunta', async () => {
+      fetchConnection.mockResolvedValue(viaMeuPluggy(OTHER_ITEM, 'c9', 'Platinum', '1234'));
+      expect((await addConnection(OTHER_ITEM)).tipo).toBe('MESMO_BANCO');
+    });
+
+    it('sem cartões na resposta, mantém o nome que tinha', async () => {
+      fetchConnection.mockResolvedValue(
+        connection({ instituicao: 'MeuPluggy', situacao: 'AUTORIZACAO_VENCIDA', contas: [] }),
+      );
+      await addConnection(ITEM);
+      expect((await listConnections())[0].conexao.instituicao).toBe('Platinum, final 1234');
+    });
+  });
+
   it('desconectar mantém compras e decisões; reconectar não repete nem ressuscita', async () => {
     await sync(tx('a'), tx('b', { descricao: 'MERCADO SOL', valor: 7000 }));
     await deletePurchase(purchases()[1].id);

@@ -1,3 +1,4 @@
+import { bankFromTransferNumber } from './bankNames.ts';
 import type {
   BankAccount,
   BankTransaction,
@@ -48,10 +49,18 @@ function toAccount(account: PluggyAccount): BankAccount {
   };
 }
 
+/** O conector "MeuPluggy" é um intermediário: o banco de verdade está na conta corrente. */
+function institutionName(item: PluggyItem, accounts: PluggyAccount[]): string {
+  const connector = item.connector?.name || 'Banco';
+  if (!/^meu\s*pluggy$/i.test(connector)) return connector;
+  const banks = accounts.map((account) => bankFromTransferNumber(account.bankData?.transferNumber));
+  return banks.find(Boolean) ?? connector;
+}
+
 export function toConnection(item: PluggyItem, accounts: PluggyAccount[]): Connection {
   return {
     itemId: item.id,
-    instituicao: item.connector?.name || 'Banco',
+    instituicao: institutionName(item, accounts),
     situacao: connectionStatus(item),
     autorizacaoVenceEm: item.consentExpiresAt ?? null,
     contas: accounts.map(toAccount),

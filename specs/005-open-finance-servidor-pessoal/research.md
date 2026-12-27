@@ -42,6 +42,8 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
   Pluggy Passport e pode mudar ao autorizar de novo.
 - **Decision**: a pessoa cola o `itemId` **no app**. Trocar de banco não exige mexer no servidor. O id
   não é credencial: não serve para nada sem a chave.
+- Pelo Meu Pluggy todo item tem o conector `MeuPluggy`, então o nome não identifica o banco. É o mesmo
+  banco quando há um cartão com nome e final iguais, ou o mesmo nome, se não for o genérico.
 - Ao colar um id novo para um banco já conectado, o app oferece **substituir** a conexão, mantendo as
   associações de cartão após confirmação.
 - Fontes: [uso pessoal](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use.md),
