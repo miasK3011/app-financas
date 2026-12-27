@@ -6,7 +6,10 @@
 /** Dia no Brasil: `00:00:00.000Z` é dia puro; outro horário converte para UTC-3. */
 function bankDay(iso: string): Date;
 
-/** Pagamento de fatura → DESCARTAR; sem valor em reais ou estorno positivo → REVISAR. */
+/**
+ * Pagamento de fatura → DESCARTAR; sem valor em reais ou estorno positivo →
+ * REVISAR. Outros créditos → LANCAR, com valor negativo (research R9).
+ */
 function classifyTransaction(tx: BankTransaction): 'LANCAR' | 'DESCARTAR' | 'REVISAR';
 
 /** Casa o que chegou com o já recebido, mesmo com id trocado (research R7). */

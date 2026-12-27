@@ -85,9 +85,12 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
 ## R9 — Data, sinal e tipo
 
 - **Data**: vem em UTC. `00:00:00.000Z` é tratado como dia puro; com outro horário, converte para
-  UTC-3. **Não confirmado.** Uma função só, testada.
-- **Sinal**: no cartão, positivo é gasto e negativo é crédito, igual ao app. O sinal do estorno **não é
-  declarado**; `ESTORNO` positivo vai para revisão.
+  UTC-3. Vale para `date` e `purchaseDate`. Uma função só, testada. Conferido na sonda (R10).
+- **Sinal**: no cartão, positivo é gasto e negativo é crédito, igual ao app. O sinal do estorno não
+  é declarado; veio negativo na sonda, e `ESTORNO` positivo vai para revisão.
+- **Outros créditos**: entram como vieram, com valor negativo, e a cobrança de mesmo valor também
+  entra. Os dois se anulam no total, qualquer que seja o motivo. Descartar só um dos lados, ou adivinhar
+  o par, poderia errar o total da fatura.
 - **Pagamento de fatura**: `operationType = PAGAMENTO_FATURA`, ou crédito com o nome "Pagamento
   recebido", é descartado. A Pluggy pode criar esse lançamento sozinha.
 - **Moeda estrangeira**: sem valor em reais, vai para revisão.
@@ -111,14 +114,24 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
 | Pagamento de fatura | Sempre `PAGAMENTO_FATURA`, negativo | Descarte seguro. `PAGAMENTO` sozinho é compra comum |
 | Estorno | Negativo | Confirma R9 |
 | `providerId` | **Nunca** vem | Sai do contrato e do banco de dados |
-| Data | Quase sempre com hora UTC; parte em meia-noite UTC ou do Brasil | Conversão obrigatória; regra em conferência |
+| Data | Quase sempre com hora UTC; parte em meia-noite UTC ou do Brasil | Conversão obrigatória, conforme R9 |
 | Cartões virtuais | Vários números na mesma conta | Uma conta = um cartão no app, como planejado |
 | Moeda estrangeira | Com valor em reais | Confirma R9 |
-| Fatura | `billForecastDate` em todos os lançamentos | Pode resolver em que fatura cai cada compra; em conferência |
+| Fatura | `billForecastDate` em todos os lançamentos | Ver segunda rodada |
 
-**Falta responder** (segunda rodada): se meia-noite UTC é dia puro; o que são os créditos que não são
-estorno; se `billForecastDate` identifica a fatura. Outros bancos podem se comportar de outro jeito:
-as regras alternativas de R8 continuam para quando `purchaseDate` faltar.
+**Segunda rodada**
+
+| Pergunta | Resposta | Certeza |
+|---|---|---|
+| Meia-noite UTC é dia puro? | Sim: aparece vezes demais para ser hora real, e `transactionDateTime` traz a mesma meia-noite, sem hora melhor | Dedução forte |
+| O que são os créditos que não são estorno? | Quase todos têm uma cobrança de mesmo valor no mesmo dia, ou seja, se anulam. O motivo não é informado (`otherCreditsType` = `OTHER`) | O par é provável; o motivo é desconhecido |
+| `billForecastDate` identifica a fatura? | Provavelmente: há uma data por `billId`, mais uma, que seria a da fatura aberta | Só as quantidades foram comparadas |
+
+- `transactionDateTime` nunca difere de `date` em dias, exceto na parcela 2 em diante, em que
+  `purchaseDate` já resolve. Não entra no contrato.
+- `billForecastDate` também não entra: o app já calcula a fatura pelo dia de fechamento do cartão, e o
+  servidor só envia o que é usado. Reavaliar se T024 mostrar compra na fatura errada.
+- Um banco só foi testado. As regras alternativas de R8 continuam para quando `purchaseDate` faltar.
 
 ## R11 — Desfazer uma sincronização
 

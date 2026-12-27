@@ -13,8 +13,8 @@
 - [X] T004 Criar a sonda em `server/scripts/probe.ts` e `server/scripts/summarize.ts`, com teste de que nenhum dado é impresso
 - [X] T005 Escrever o guia em `server/README.md`
 - [X] T006 **Usuário**: rodar a sonda com o próprio acesso à Pluggy
-- [ ] T006a **Usuário**: rodar a segunda versão da sonda
-- [ ] T007 Registrar as respostas em `research.md` (R7 a R10) e ajustar as regras
+- [X] T006a **Usuário**: rodar a segunda versão da sonda
+- [X] T007 Registrar as respostas em `research.md` (R7 a R10) e ajustar as regras
 
 ## Phase 2: Base (bloqueia US3 e US4)
 
