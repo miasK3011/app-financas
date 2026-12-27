@@ -204,7 +204,6 @@ describe('dados', () => {
     expect(body.proximo).toBe('abc==');
     expect(body.itens[0]).toEqual({
       id: 'tx-1',
-      providerId: null,
       data: '2026-09-10T00:00:00.000Z',
       dataCompra: null,
       descricao: 'PG *LOJA FICTICIA',
@@ -262,12 +261,33 @@ describe('sonda', () => {
     expect(output).not.toMatch(/secreto|7391|2026|-09-|-10-|LOJA/i);
   });
 
+  it('não mostra a hora das compras e reconhece crédito que anula cobrança', () => {
+    const report = summarizeTransactions(
+      [
+        transaction({
+          date: '2026-09-10T21:47:00.000Z',
+          creditCardMetadata: { transactionDateTime: '2026-09-10T21:47:00.000Z' },
+        }),
+        transaction({ amount: -45.9, operationType: 'ESTORNO' }),
+      ],
+      Date.now(),
+    );
+    expect(JSON.stringify(report)).not.toContain('21:47');
+    expect(report['date x transactionDateTime, em dias no Brasil']).toEqual({
+      'demais / com hora / mesmo dia': 1,
+    });
+    expect(report['créditos (menos pagamento de fatura)']).toEqual({
+      'ESTORNO / vazio / cobrança igual: mesmo dia': 1,
+    });
+  });
+
   it('responde às perguntas em aberto', () => {
     const report = summarizeTransactions(secretValues, Date.parse('2026-10-01'));
-    expect(report['horário da data (UTC)']).toEqual({ '03:00': 2 });
+    expect(report['horário de date']).toEqual({ 'meia-noite no Brasil': 2 });
     expect(report['com data futura']).toBe(1);
     expect(report.parcelas).toMatchObject({
       'compras (grupos)': 1,
+      'compras com um só purchaseDate': 0,
       'parcelas recebidas por compra': { '2': 1 },
       'distância entre parcelas seguidas': { 'cerca de 1 mês': 1 },
       'data x purchaseDate, parcela 1': { 'mesmo dia': 1 },

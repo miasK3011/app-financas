@@ -70,7 +70,6 @@ export function toTransaction(transaction: PluggyTransaction): BankTransaction {
   const total = card?.totalInstallments;
   return {
     id: transaction.id,
-    providerId: transaction.providerId ?? null,
     data: transaction.date,
     dataCompra: card?.purchaseDate ?? null,
     descricao: (transaction.descriptionRaw || transaction.description || '').trim(),

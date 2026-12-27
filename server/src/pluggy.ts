@@ -38,6 +38,12 @@ export type PluggyTransaction = {
     installmentNumber?: number | null;
     totalInstallments?: number | null;
     purchaseDate?: string | null;
+    transactionDateTime?: string | null;
+    billForecastDate?: string | null;
+    billPostDate?: string | null;
+    billId?: string | null;
+    otherCreditsType?: string | null;
+    cardNumber?: string | null;
   } | null;
 };
 export type PluggyPage = { results: PluggyTransaction[]; next: string | null };

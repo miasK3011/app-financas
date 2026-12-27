@@ -69,7 +69,6 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
   3. Id novo, parecido com um que sumiu, mas não igual → revisão.
   4. Resto → conciliador da 004.
 - Exigir que o antigo tenha sumido preserva dois gastos iguais de verdade.
-- `providerId` serve só de reforço no passo 2: a estabilidade dele ao reconectar não é declarada.
 
 ## R8 — Parcelas
 
@@ -101,6 +100,25 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
 - **Responde**: horário da data; parcelas juntas ou por mês; presença de `purchaseDate`; sinal de
   estorno e pagamento; cartão adicional na mesma conta; preenchimento de `providerId`.
 - **Rationale**: R7 a R9 dependem disso, e descobrir depois significaria corrigir compras já gravadas.
+
+### Respostas da sonda (1 banco; só conclusões, sem números)
+
+| Pergunta | Resposta | Efeito |
+|---|---|---|
+| Parcelas juntas ou por mês | Uma por mês; a data da 2ª em diante é a da cobrança | Confirma R8 |
+| `purchaseDate` | Vem em **todas** as parcelas | A compra entra na data original, e `groupInstallments` usa esse dia em vez de adivinhar |
+| Nome da parcela | Sempre traz "3/10" | Retirar antes de comparar nomes |
+| Pagamento de fatura | Sempre `PAGAMENTO_FATURA`, negativo | Descarte seguro. `PAGAMENTO` sozinho é compra comum |
+| Estorno | Negativo | Confirma R9 |
+| `providerId` | **Nunca** vem | Sai do contrato e do banco de dados |
+| Data | Quase sempre com hora UTC; parte em meia-noite UTC ou do Brasil | Conversão obrigatória; regra em conferência |
+| Cartões virtuais | Vários números na mesma conta | Uma conta = um cartão no app, como planejado |
+| Moeda estrangeira | Com valor em reais | Confirma R9 |
+| Fatura | `billForecastDate` em todos os lançamentos | Pode resolver em que fatura cai cada compra; em conferência |
+
+**Falta responder** (segunda rodada): se meia-noite UTC é dia puro; o que são os créditos que não são
+estorno; se `billForecastDate` identifica a fatura. Outros bancos podem se comportar de outro jeito:
+as regras alternativas de R8 continuam para quando `purchaseDate` faltar.
 
 ## R11 — Desfazer uma sincronização
 

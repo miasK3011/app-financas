@@ -43,7 +43,6 @@ apagadas ao gravar uma nova.
 | Campo | Regra |
 |---|---|
 | `contaExternaId`, `sincronizacaoId` | Obrigatórios em `OPEN_FINANCE` |
-| `providerId` | Reforço ao reconhecer id trocado |
 | `situacaoBanco` | `PENDENTE` ou `CONFIRMADO` |
 | `ausencias` (padrão 0), `ausenteDesde` | Zeram quando reaparece |
 | `mudancaPendente` | JSON `{ valor?, data? }` quando o banco mudou uma compra que não pode ser alterada sozinha |

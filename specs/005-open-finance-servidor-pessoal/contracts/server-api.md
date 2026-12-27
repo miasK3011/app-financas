@@ -47,7 +47,6 @@ type TransactionPage = { itens: BankTransaction[]; proximo: string | null };
 
 type BankTransaction = {
   id: string;
-  providerId: string | null;
   data: string;            // como veio, em ISO
   dataCompra: string | null; // creditCardMetadata.purchaseDate
   descricao: string;       // descriptionRaw ?? description

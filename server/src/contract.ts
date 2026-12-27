@@ -20,7 +20,6 @@ export type BankAccount = {
 
 export type BankTransaction = {
   id: string;
-  providerId: string | null;
   data: string;
   dataCompra: string | null;
   descricao: string;
