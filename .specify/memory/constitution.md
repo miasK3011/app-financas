@@ -1,15 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 1.0.0 → 1.1.0
-- Modified principles: I. Offline-First Absoluto → I. Offline-First (Núcleo Sempre Funcional Sem Rede)
-  — relaxa a proibição total de rede para permitir funcionalidades de enriquecimento opcionais e
-  não-bloqueantes (ex.: busca de logotipo de marca), desde que o app permaneça 100% utilizável
-  offline e nenhuma funcionalidade essencial dependa de conectividade.
-- Added sections: none (Technology Stack Constraints atualizado para refletir a exceção)
-- Removed sections: n/a
-- Follow-up TODOs: none
--->
-
 # App de Finanças Pessoais Constitution
 
 ## Core Principles
@@ -18,24 +6,32 @@ Sync Impact Report
 O app é utilizável 100% sem conexão de rede, para uso individual do dono do dispositivo. Toda
 funcionalidade essencial — registrar compras, calcular faturas, acompanhar saldo do mês,
 assinaturas, reservas e o backup/restauração local — DEVE continuar funcionando integralmente
-sem internet. NÃO DEVE existir, em nenhuma feature, presente ou futura: backend remoto próprio,
-servidor de sincronização, autenticação ou login. Toda leitura e escrita de dados do usuário
-ocorre exclusivamente no armazenamento local do próprio dispositivo.
+sem internet e sem nenhuma integração configurada. O banco local do dispositivo é a única fonte
+da verdade: NÃO DEVE existir cópia do histórico financeiro em servidor, sincronização
+multi-dispositivo, nem conta ou login para usar o app.
 
-Funcionalidades pontuais de enriquecimento OPCIONAL podem fazer chamadas de rede best-effort a
-serviços externos (ex.: buscar o logotipo oficial de uma marca), desde que cumpram todas as
-regras abaixo:
+Dois tipos de uso de rede são permitidos.
 
-- NUNCA bloqueiem, atrasem perceptivelmente, ou sejam pré-requisito para qualquer outra
-  funcionalidade do app — o app permanece 100% operável sem elas;
-- O resultado obtido é armazenado em cache local para reuso imediato quando offline;
-- A ausência de conexão ou uma falha na chamada sempre resulta em um fallback funcional local
-  (ex.: um ícone escolhido manualmente), nunca em erro ou tela bloqueada;
-- Não introduzem login, conta de usuário ou qualquer identidade vinculada a um serviço externo.
+**Enriquecimento** (ex.: buscar o logotipo oficial de uma marca): chamadas best-effort que não
+usam credencial nem identidade do usuário, com resultado em cache local.
 
-Qualquer proposta de feature que dependa de conectividade para funcionar (não apenas para se
-enriquecer) — ex.: sincronização multi-dispositivo, integração bancária online — é rejeitada por
-padrão, a menos que uma emenda futura a esta constituição reavalie explicitamente este princípio.
+**Integrações opcionais**, restritas a esta lista fechada:
+
+- **Open Finance via Pluggy**: leitura das contas do próprio usuário, com credenciais dele;
+- **Caixa de entrada para agentes de IA (MCP)**: servidor pessoal do próprio usuário que guarda
+  somente lançamentos pendentes e os nomes de cartões e categorias. Histórico, saldos e faturas
+  NÃO DEVEM sair do dispositivo, e um lançamento é apagado do servidor após gravado no app.
+
+Toda integração opcional DEVE:
+
+- vir desligada por padrão e só ser ativada por ação explícita do usuário;
+- poder ser desligada a qualquer momento, sem perda dos dados já gravados no app;
+- falhar sem bloquear nem atrasar o uso do app, informando o problema na própria tela dela;
+- guardar credenciais somente no armazenamento seguro do dispositivo, NUNCA no banco, no arquivo
+  de backup, em logs, no código ou no repositório.
+
+O uso de rede, de qualquer tipo, NUNCA é pré-requisito de outra funcionalidade. Uma integração
+fora da lista acima é rejeitada por padrão e exige nova emenda.
 
 ### II. Stack Tecnológica Fixa
 A stack do projeto é: React Native com Expo (managed workflow), Tamagui como biblioteca
@@ -60,12 +56,20 @@ classe do produto — não uma feature opcional a ser adiada — precisamente po
 não possui login nem sincronização em nuvem, tornando o backup local a única proteção
 contra perda de dados ao trocar ou reinstalar o aplicativo.
 
+Dados vindos de fonte externa (arquivo importado, Open Finance ou agente de IA) complementam os
+dados do usuário e nunca os substituem:
+
+- NUNCA sobrescrevem nem apagam, sem confirmação, o que o usuário registrou ou editou;
+- a origem de cada lançamento DEVE ser identificável, e o que uma sincronização criou DEVE poder
+  ser desfeito;
+- em caso de dúvida se dois lançamentos são o mesmo, o app DEVE perguntar em vez de decidir.
+
 ### V. Simplicidade e Escopo Enxuto (YAGNI)
-O projeto evita abstrações especulativas além do que foi explicitamente combinado.
-NÃO DEVE haver integrações bancárias reais (open finance, scraping de extratos),
-sincronização multi-dispositivo, ou motores de automação em background que dependam do
-app rodando 24/7. Quando uma feature futura é planejada mas ainda não implementada (ex.:
-aplicação automática mensal de rendimento sobre reservas de dinheiro guardado), o modelo
+O projeto evita abstrações especulativas além do que foi explicitamente combinado. NÃO DEVE haver
+scraping de extratos, sincronização multi-dispositivo, ou motores de automação em background que
+dependam do app rodando 24/7. As integrações opcionais do Princípio I sincronizam quando o app é
+aberto ou quando o usuário pede. Quando uma feature futura é planejada mas ainda não implementada
+(ex.: aplicação automática mensal de rendimento sobre reservas de dinheiro guardado), o modelo
 de dados pode antecipar essa necessidade, mas a lógica de execução automática só é
 construída quando a feature for formalmente especificada e priorizada.
 
@@ -80,10 +84,11 @@ construída quando a feature for formalmente especificada e priorizada.
   aplicadas no boot do app antes de renderizar a navegação principal.
 - Nenhuma dependência de serviço externo para telemetria, analytics, crash reporting remoto ou
   feature flags remotos pode ser adicionada — isso violaria o Princípio I.
-- Integrações de rede só são permitidas para enriquecimento opcional de dados já existentes
-  localmente (ex.: busca de logotipo de marca), nunca como pré-requisito de uma funcionalidade;
-  devem seguir as regras de cache/fallback do Princípio I e ser justificadas no plano técnico
-  (`plan.md`) da feature correspondente antes de serem implementadas.
+- O uso de rede só é permitido nos dois casos do Princípio I (enriquecimento e integrações
+  opcionais da lista fechada) e DEVE ser justificado no plano técnico (`plan.md`) da feature
+  correspondente antes de ser implementado.
+- O repositório é público: dados financeiros reais, credenciais e respostas reais de serviços
+  externos NÃO DEVEM ser commitados; fixtures de teste são sempre anonimizadas.
 
 ## Development Workflow
 
@@ -107,4 +112,4 @@ com os princípios aqui definidos; qualquer inconsistência descoberta durante
 `/speckit-analyze` deve ser resolvida atualizando a spec/plano ou emendando esta
 constituição, nunca ignorada silenciosamente.
 
-**Version**: 1.1.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-09-15
+**Version**: 2.0.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-26
