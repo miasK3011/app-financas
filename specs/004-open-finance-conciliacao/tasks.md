@@ -26,9 +26,9 @@
 - [X] T005 Criar `scoreMatch` em `src/domain/reconciliation/scoreMatch.ts` (EXATO, FORTE, FRACO ou null)
 - [X] T006 Criar `reconcile` em `src/domain/reconciliation/reconcile.ts`, com grupos, duas passadas e regra de parcela já ligada
 - [X] T007 Cobrir todos os "Casos obrigatórios de teste" do contrato em `tests/unit/domain/reconciliation.test.ts`
-- [ ] T008 Adicionar `lancamentos_externos` (índice único em `(fonte, chave)`; índices em `compraId`, `loteImportacaoId`, `decisao`) e `duplicatas_descartadas` (PK composta) em `src/db/schema.ts` e gerar a migration `0004` com `npm run db:generate`
-- [ ] T009 Aplicar as migrations 0000 a 0004 em um SQLite temporário com dados fictícios e conferir que as tabelas existentes não mudam
-- [ ] T010 Incluir as duas tabelas no backup, com `.default([])` e `schemaVersion` 1, em `src/domain/backup/serializeBackup.ts` e `src/repositories/backupRepository.ts`; testar backup antigo e novo em `tests/unit/domain/backup.test.ts`
+- [X] T008 Adicionar `lancamentos_externos` (índice único em `(fonte, chave)`; índices em `compraId`, `loteImportacaoId`, `decisao`) e `duplicatas_descartadas` (PK composta) em `src/db/schema.ts` e gerar a migration `0004` com `npm run db:generate`
+- [X] T009 Aplicar as migrations 0000 a 0004 em um SQLite temporário com dados fictícios e conferir que as tabelas existentes não mudam
+- [X] T010 Incluir as duas tabelas no backup, com `.default([])` e `schemaVersion` 1, em `src/domain/backup/serializeBackup.ts` e `src/repositories/backupRepository.ts`; testar backup antigo e novo em `tests/unit/domain/backup.test.ts`
 
 **Checkpoint**: app igual ao de antes, com a base pronta.
 

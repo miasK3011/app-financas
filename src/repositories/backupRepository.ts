@@ -12,9 +12,11 @@ import {
   compraTags,
   compras,
   configuracoesRenda,
+  duplicatasDescartadas,
   entradasAvulsas,
   estabelecimentos,
   faturas,
+  lancamentosExternos,
   lancamentosReserva,
   lotesImportacao,
   metaConsumoIdeal,
@@ -29,7 +31,7 @@ import { type ValidateBackupResult, validateBackupFile } from '@/domain/backup/v
 
 import { refreshMissingLogos } from './logoMaintenance';
 
-/** Lê as 17 tabelas por completo — sem paginação (volume de uso pessoal). */
+/** Lê as 19 tabelas por completo — sem paginação (volume de uso pessoal). */
 export async function exportAll(): Promise<BackupFile> {
   const snapshot: FullDataSnapshot = {
     cartoes: await db.select().from(cartoes),
@@ -49,6 +51,8 @@ export async function exportAll(): Promise<BackupFile> {
     estabelecimentos: await db.select().from(estabelecimentos),
     padroesReconhecimento: await db.select().from(padroesReconhecimento),
     metaConsumoIdeal: (await db.select().from(metaConsumoIdeal))[0] ?? null,
+    lancamentosExternos: await db.select().from(lancamentosExternos),
+    duplicatasDescartadas: await db.select().from(duplicatasDescartadas),
   };
 
   return serializeBackup(snapshot);
@@ -65,6 +69,8 @@ export async function restoreAll(file: BackupFile): Promise<void> {
 
   db.transaction((tx) => {
     // Deleta filhos antes de pais.
+    tx.delete(lancamentosExternos).run();
+    tx.delete(duplicatasDescartadas).run();
     tx.delete(entradasAvulsas).run();
     tx.delete(parcelas).run();
     tx.delete(compraTags).run();
@@ -110,6 +116,12 @@ export async function restoreAll(file: BackupFile): Promise<void> {
     if (data.parcelas.length > 0) tx.insert(parcelas).values(data.parcelas).run();
     if (data.entradasAvulsas.length > 0)
       tx.insert(entradasAvulsas).values(data.entradasAvulsas).run();
+    if (data.lancamentosExternos.length > 0) {
+      tx.insert(lancamentosExternos).values(data.lancamentosExternos).run();
+    }
+    if (data.duplicatasDescartadas.length > 0) {
+      tx.insert(duplicatasDescartadas).values(data.duplicatasDescartadas).run();
+    }
   });
 
   // FR-060: as imagens não vão no backup — rebaixa em segundo plano os
