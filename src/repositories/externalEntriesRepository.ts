@@ -17,6 +17,7 @@ import {
   lotesImportacao,
   parcelas,
 } from '@/db/schema';
+import { canStartMidway } from '@/domain/installments/anchorInstallment';
 import { suggestLearnablePattern } from '@/domain/establishmentMatching/suggestLearnablePattern';
 import { allocateInstallmentNumber } from '@/domain/installments/allocateInstallmentsToInvoices';
 import {
@@ -120,7 +121,7 @@ function loadCandidates(tx: DbExecutor, cartaoId: string | null, fonte: EntrySou
       faturaPeriodo,
       chavesLigadas: linkedKeys.get(`${row.compraId}|${row.numeroParcela}`) ?? [],
     };
-    if (origem !== 'CSV_IMPORT' || row.numeroParcela !== parcelaAtual || !faturaPeriodo) {
+    if (!canStartMidway(origem) || row.numeroParcela !== parcelaAtual || !faturaPeriodo) {
       return [candidate];
     }
     const missing = Array.from({ length: parcelaAtual - 1 }, (_, index): Candidate => ({
@@ -230,7 +231,7 @@ function linkEntry(
     .where(and(eq(parcelas.compraId, compraId), eq(parcelas.numero, numeroParcela)))
     .get();
   if (!exists) {
-    if (compra.origem !== 'CSV_IMPORT' || numeroParcela >= compra.parcelaAtual) {
+    if (!canStartMidway(compra.origem) || numeroParcela >= compra.parcelaAtual) {
       throw new StaleReviewError('Esta parcela não existe mais');
     }
     startPurchaseAt(tx, compraId, numeroParcela, entry.data);
@@ -245,7 +246,7 @@ function linkEntry(
   markDecided(tx, entry.id, 'LIGADO', compraId, numeroParcela);
 }
 
-/** Uma Compra de CSV guarda a data da sua primeira parcela conhecida: mudam juntas. */
+/** Uma Compra de CSV ou do banco guarda a data da sua primeira parcela conhecida: mudam juntas. */
 function startPurchaseAt(tx: DbExecutor, compraId: string, parcelaAtual: number, data: Date): void {
   tx.update(compras).set({ parcelaAtual, dataCompra: data }).where(eq(compras.id, compraId)).run();
   rebuildInstallmentsIn(tx, compraId);
@@ -768,12 +769,15 @@ export async function undoImport(loteId: string, mode: UndoMode): Promise<void> 
 /** Devolve ao tamanho anterior a Compra que a importação desfeita tinha completado (`linkEntry`). */
 function dropInstallmentsAddedByUndoneImport(tx: DbExecutor, compraId: string): void {
   const compra = tx.select().from(compras).where(eq(compras.id, compraId)).get();
-  if (compra?.origem !== 'CSV_IMPORT') return;
+  if (!compra || !canStartMidway(compra.origem)) return;
   const first = tx
     .select()
     .from(lancamentosExternos)
     .where(
-      and(eq(lancamentosExternos.compraId, compraId), eq(lancamentosExternos.fonte, 'CSV_IMPORT')),
+      and(
+        eq(lancamentosExternos.compraId, compraId),
+        inArray(lancamentosExternos.fonte, ['CSV_IMPORT', 'OPEN_FINANCE']),
+      ),
     )
     .orderBy(asc(lancamentosExternos.numeroParcela))
     .get();

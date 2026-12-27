@@ -42,10 +42,10 @@ apagadas ao gravar uma nova.
 
 | Campo | Regra |
 |---|---|
-| `contaExternaId`, `sincronizacaoId` | Obrigatórios em `OPEN_FINANCE` |
+| `contaExternaId`, `sincronizacaoId` | Preenchidos em `OPEN_FINANCE`; voltam a nulo ao desconectar |
 | `situacaoBanco` | `PENDENTE` ou `CONFIRMADO` |
 | `ausencias` (padrão 0), `ausenteDesde` | Zeram quando reaparece |
-| `mudancaPendente` | JSON `{ valor?, data? }` quando o banco mudou uma compra que não pode ser alterada sozinha |
+| `mudancaPendente` | JSON `{ valor?, data? }` (centavos e ms) quando o banco mudou uma compra que não pode ser alterada sozinha |
 
 `fonte` ganha `OPEN_FINANCE`, com `chave` = id da transação na Pluggy.
 

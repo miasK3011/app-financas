@@ -129,7 +129,7 @@ const compraSchema = z.object({
   valorResponsabilidade: z.number().nullable(),
   motivo: z.string().nullable(),
   responsavel: z.string().nullable(),
-  origem: z.enum(['MANUAL', 'CSV_IMPORT', 'ASSINATURA']),
+  origem: z.enum(['MANUAL', 'CSV_IMPORT', 'ASSINATURA', 'OPEN_FINANCE']),
   assinaturaId: z.string().nullable(),
   loteImportacaoId: z.string().nullable(),
   criadoEm: z.coerce.date(),
@@ -156,7 +156,7 @@ const entradaAvulsaSchema = z.object({
 
 const lancamentoExternoSchema = z.object({
   id: z.string(),
-  fonte: z.enum(['CSV_IMPORT', 'ASSINATURA']),
+  fonte: z.enum(['CSV_IMPORT', 'ASSINATURA', 'OPEN_FINANCE']),
   chave: z.string(),
   loteImportacaoId: z.string().nullable(),
   assinaturaId: z.string().nullable(),
@@ -171,6 +171,53 @@ const lancamentoExternoSchema = z.object({
   numeroParcela: z.number().nullable(),
   criadoEm: z.coerce.date(),
   decididoEm: z.coerce.date().nullable(),
+  // Feature 005 — ausentes em backups anteriores ao Open Finance.
+  contaExternaId: z.string().nullable().default(null),
+  sincronizacaoId: z.string().nullable().default(null),
+  situacaoBanco: z.enum(['PENDENTE', 'CONFIRMADO']).nullable().default(null),
+  ausencias: z.number().default(0),
+  ausenteDesde: z.coerce.date().nullable().default(null),
+  mudancaPendente: z
+    .object({ valor: z.number().optional(), data: z.number().optional() })
+    .nullable()
+    .default(null),
+});
+
+const conexaoExternaSchema = z.object({
+  id: z.string(),
+  itemId: z.string(),
+  instituicao: z.string(),
+  situacao: z.enum([
+    'OK',
+    'ATUALIZANDO',
+    'AUTORIZACAO_VENCIDA',
+    'ACAO_NECESSARIA',
+    'ERRO_NO_BANCO',
+  ]),
+  autorizacaoVenceEm: z.coerce.date().nullable(),
+  criadoEm: z.coerce.date(),
+});
+
+const contaExternaSchema = z.object({
+  id: z.string(),
+  conexaoId: z.string(),
+  contaExternaId: z.string(),
+  nome: z.string(),
+  final: z.string().nullable(),
+  cartaoId: z.string().nullable(),
+  dataInicial: z.coerce.date().nullable(),
+});
+
+const sincronizacaoSchema = z.object({
+  id: z.string(),
+  contaExternaId: z.string(),
+  iniciadaEm: z.coerce.date(),
+  finalizadaEm: z.coerce.date(),
+  resultado: z.string(),
+  criadas: z.number(),
+  reconhecidas: z.number(),
+  emDuvida: z.number(),
+  ignoradas: z.number(),
 });
 
 const duplicataDescartadaSchema = z.object({
@@ -200,6 +247,11 @@ const backupDataSchema = z.object({
   // Feature 004 — ausentes em backups anteriores à conciliação.
   lancamentosExternos: z.array(lancamentoExternoSchema).default([]),
   duplicatasDescartadas: z.array(duplicataDescartadaSchema).default([]),
+  // Feature 005 — ausentes em backups anteriores ao Open Finance. O endereço
+  // e a chave do servidor nunca entram aqui (FR-016).
+  conexoesExternas: z.array(conexaoExternaSchema).default([]),
+  contasExternas: z.array(contaExternaSchema).default([]),
+  sincronizacoes: z.array(sincronizacaoSchema).default([]),
 });
 
 export const backupFileSchema = z.object({
@@ -211,7 +263,7 @@ export const backupFileSchema = z.object({
 export type BackupFile = z.infer<typeof backupFileSchema>;
 export type FullDataSnapshot = z.infer<typeof backupDataSchema>;
 
-/** Pura: só monta o envelope — quem lê as 19 tabelas é `backupRepository.exportAll` (T062). */
+/** Pura: só monta o envelope — quem lê as tabelas é `backupRepository.exportAll` (T062). */
 export function serializeBackup(allData: FullDataSnapshot): BackupFile {
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,

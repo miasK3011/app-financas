@@ -75,11 +75,19 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
 - Não há identificador de grupo nem valor total no Open Finance. Alguns bancos mandam as N parcelas de
   uma vez (a 1ª com a data da compra, as outras com a da fatura); outros, uma por mês.
 - **Decision**: antes de conciliar, `groupInstallments` junta parcelas de mesmo cartão, total e nome,
-  com números diferentes e valor igual a menos de centavos. O grupo vira uma compra que começa na menor
-  parcela recebida, com a data dela (ou `purchaseDate`, se vier). As demais são ligadas a ela.
+  com números diferentes e valor igual a menos de centavos. O grupo vira uma compra só, e as demais
+  parcelas são ligadas a ela. A data e a primeira parcela **sempre andam juntas**:
+
+  | Situação | `dataCompra` | `parcelaAtual` |
+  |---|---|---|
+  | `purchaseDate` a partir da data inicial da conta | A original | 1 |
+  | Comprada antes da data inicial, ou sem `purchaseDate` | A da menor parcela recebida | O número dela |
+
+  Usar a data original com a parcela 4 poria a 4ª na fatura da 1ª. Criar as parcelas 1 a 3 mudaria
+  faturas antigas (FR-025).
 - Dois grupos possíveis para a mesma parcela → revisão.
-- Compra cuja primeira parcela conhecida é a k usa a mesma âncora do CSV. As quatro checagens de
-  `origem === 'CSV_IMPORT'` viram uma função única que inclui `OPEN_FINANCE`.
+- Nos dois casos a âncora é `parcelaAtual`, como no CSV: `anchorInstallment`, em
+  `src/domain/installments/`, substitui as checagens de `origem === 'CSV_IMPORT'`.
 - [Doc](https://docs.pluggy.ai/en/docs/products/credit-card-installments.md)
 
 ## R9 — Data, sinal e tipo
@@ -109,7 +117,7 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
 | Pergunta | Resposta | Efeito |
 |---|---|---|
 | Parcelas juntas ou por mês | Uma por mês; a data da 2ª em diante é a da cobrança | Confirma R8 |
-| `purchaseDate` | Vem em **todas** as parcelas | A compra entra na data original, e `groupInstallments` usa esse dia em vez de adivinhar |
+| `purchaseDate` | Vem em **todas** as parcelas | A compra entra na data original (exceto se anterior à data inicial, R8), e `groupInstallments` usa esse dia em vez de adivinhar |
 | Nome da parcela | Sempre traz "3/10" | Retirar antes de comparar nomes |
 | Pagamento de fatura | Sempre `PAGAMENTO_FATURA`, negativo | Descarte seguro. `PAGAMENTO` sozinho é compra comum |
 | Estorno | Negativo | Confirma R9 |

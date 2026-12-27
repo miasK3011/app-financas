@@ -8,6 +8,7 @@ import {
   cartoes,
   compraTags,
   compras,
+  contasExternas,
   duplicatasDescartadas,
   entradasAvulsas,
   faturas,
@@ -16,6 +17,7 @@ import {
   parcelas,
 } from '@/db/schema';
 import { allocateInstallmentNumber } from '@/domain/installments/allocateInstallmentsToInvoices';
+import { anchorInstallment } from '@/domain/installments/anchorInstallment';
 import { computeInvoiceDates } from '@/domain/invoices/computeInvoiceDates';
 
 import { deleteEmptyUnpaidInvoices, ensureInvoice } from './invoicesRepository';
@@ -106,12 +108,11 @@ export async function updateCard(id: string, input: CardInput): Promise<void> {
       .where(and(eq(faturas.cartaoId, id), isNull(faturas.pagaEm)))
       .all();
     for (const { parcela, compra } of movable) {
-      const anchorNumero = compra.origem === 'CSV_IMPORT' ? compra.parcelaAtual : 1;
       const { year, month } = allocateInstallmentNumber(
         parcela.numero,
         card,
         compra.dataCompra,
-        anchorNumero,
+        anchorInstallment(compra),
       );
       const invoice = ensureInvoice(tx, card, year, month);
       if (invoice.id !== parcela.faturaId) {
@@ -223,10 +224,21 @@ export async function deleteCard(id: string): Promise<void> {
       .run();
     tx.update(assinaturas).set({ cartaoId: null }).where(eq(assinaturas.cartaoId, id)).run();
 
-    // Feature 004: linhas de CSV só fazem sentido com o cartão. As de
+    // Feature 005: a conta do banco continua conectada, só que sem cartão.
+    tx.update(contasExternas)
+      .set({ cartaoId: null, dataInicial: null })
+      .where(eq(contasExternas.cartaoId, id))
+      .run();
+
+    // Linhas de CSV e do banco só fazem sentido com o cartão. As de
     // assinatura ficam como excluídas, para a cobrança não ser gerada de novo.
     tx.delete(lancamentosExternos)
-      .where(and(eq(lancamentosExternos.cartaoId, id), eq(lancamentosExternos.fonte, 'CSV_IMPORT')))
+      .where(
+        and(
+          eq(lancamentosExternos.cartaoId, id),
+          inArray(lancamentosExternos.fonte, ['CSV_IMPORT', 'OPEN_FINANCE']),
+        ),
+      )
       .run();
     tx.update(lancamentosExternos)
       .set({

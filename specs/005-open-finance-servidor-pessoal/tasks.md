@@ -18,19 +18,19 @@
 
 ## Phase 2: Base (bloqueia US3 e US4)
 
-- [ ] T008 [P] Criar `anchorInstallment` em `src/domain/installments/` e usá-la nas checagens de `CSV_IMPORT` em `purchasesRepository`, `cardsRepository` e `externalEntriesRepository`
+- [X] T008 [P] Criar `anchorInstallment` em `src/domain/installments/` e usá-la nas checagens de `CSV_IMPORT` em `purchasesRepository`, `cardsRepository` e `externalEntriesRepository`
 - [ ] T009 [P] Criar `bankDay`, `classifyTransaction` e `shouldWarnMissing` em `src/domain/openFinance/`, com testes
 - [ ] T010 [P] Criar `groupInstallments` em `src/domain/openFinance/`, com testes
 - [ ] T011 Criar `matchKnownEntries` em `src/domain/openFinance/`, com testes
-- [ ] T012 Migration `0005` em `src/db/schema.ts`, conforme `data-model.md`, verificada em SQLite temporário
-- [ ] T013 Incluir tabelas, colunas e origem nova no backup, aceitando backups antigos
+- [X] T012 Migration `0005` em `src/db/schema.ts`, conforme `data-model.md`, verificada em SQLite temporário
+- [X] T013 Incluir tabelas, colunas e origem nova no backup, aceitando backups antigos
 
 ## Phase 3: US3 — Conectar o banco
 
 - [ ] T014 Montar a prévia HTML das quatro telas em `design/open-finance/preview.html` e obter aprovação
 - [ ] T015 Instalar `expo-secure-store` e criar `src/repositories/serverCredentials.ts`
 - [ ] T016 Criar `src/services/personalServer.ts`, com tempo limite e erros do contrato
-- [ ] T017 Criar conexões e associações em `src/repositories/openFinanceRepository.ts`; tratar exclusão e arquivamento de cartão
+- [ ] T017 Criar conexões e associações em `src/repositories/openFinanceRepository.ts`; tratar arquivamento de cartão (a exclusão já foi feita com a T012)
 - [ ] T018 Criar as telas em `src/app/open-finance/` e o item em Mais
 
 ## Phase 4: US4 — Compras chegam sozinhas

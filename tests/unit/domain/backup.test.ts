@@ -25,6 +25,9 @@ const emptySnapshot: FullDataSnapshot = {
   metaConsumoIdeal: null,
   lancamentosExternos: [],
   duplicatasDescartadas: [],
+  conexoesExternas: [],
+  contasExternas: [],
+  sincronizacoes: [],
 };
 
 describe('validateBackupFile', () => {
@@ -81,6 +84,12 @@ describe('validateBackupFile', () => {
           numeroParcela: null,
           criadoEm: new Date('2026-09-06'),
           decididoEm: null,
+          contaExternaId: null,
+          sincronizacaoId: null,
+          situacaoBanco: null,
+          ausencias: 0,
+          ausenteDesde: null,
+          mudancaPendente: null,
         },
       ],
       duplicatasDescartadas: [{ compraAId: 'a', compraBId: 'b', criadoEm: new Date('2026-09-06') }],

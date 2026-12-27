@@ -219,7 +219,9 @@ export const compras = sqliteTable('compras', {
   valorResponsabilidade: integer('valor_responsabilidade'),
   motivo: text('motivo'),
   responsavel: text('responsavel'),
-  origem: text('origem', { enum: ['MANUAL', 'CSV_IMPORT', 'ASSINATURA'] }).notNull(),
+  origem: text('origem', {
+    enum: ['MANUAL', 'CSV_IMPORT', 'ASSINATURA', 'OPEN_FINANCE'],
+  }).notNull(),
   assinaturaId: text('assinatura_id').references(() => assinaturas.id),
   loteImportacaoId: text('lote_importacao_id').references(() => lotesImportacao.id),
   criadoEm: integer('criado_em', { mode: 'timestamp_ms' }).notNull(),
@@ -266,6 +268,67 @@ export const entradasAvulsas = sqliteTable('entradas_avulsas', {
 });
 
 // ---------------------------------------------------------------------------
+// Open Finance (feature 005). Endereço e chave do servidor pessoal NÃO ficam
+// aqui: estão no armazenamento seguro do celular (FR-016), fora do backup.
+// ---------------------------------------------------------------------------
+export const conexoesExternas = sqliteTable(
+  'conexoes_externas',
+  {
+    id: text('id').primaryKey(),
+    // Id na Pluggy: muda quando o usuário precisa conectar o banco de novo.
+    itemId: text('item_id').notNull(),
+    instituicao: text('instituicao').notNull(),
+    situacao: text('situacao', {
+      enum: ['OK', 'ATUALIZANDO', 'AUTORIZACAO_VENCIDA', 'ACAO_NECESSARIA', 'ERRO_NO_BANCO'],
+    }).notNull(),
+    autorizacaoVenceEm: integer('autorizacao_vence_em', { mode: 'timestamp_ms' }),
+    criadoEm: integer('criado_em', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [uniqueIndex('conexoes_externas_item_unique').on(t.itemId)],
+);
+
+export const contasExternas = sqliteTable(
+  'contas_externas',
+  {
+    id: text('id').primaryKey(),
+    conexaoId: text('conexao_id')
+      .notNull()
+      .references(() => conexoesExternas.id),
+    // Id na Pluggy: muda junto com `conexoesExternas.itemId`.
+    contaExternaId: text('conta_externa_id').notNull(),
+    nome: text('nome').notNull(),
+    final: text('final'),
+    // NULL = o usuário escolheu não usar esta conta. Um cartão só pode ter uma (FR-017).
+    cartaoId: text('cartao_id').references(() => cartoes.id),
+    dataInicial: integer('data_inicial', { mode: 'timestamp_ms' }),
+  },
+  (t) => [
+    uniqueIndex('contas_externas_conta_unique').on(t.contaExternaId),
+    uniqueIndex('contas_externas_cartao_unique').on(t.cartaoId),
+    index('contas_externas_conexao_idx').on(t.conexaoId),
+  ],
+);
+
+export const sincronizacoes = sqliteTable(
+  'sincronizacoes',
+  {
+    id: text('id').primaryKey(),
+    contaExternaId: text('conta_externa_id')
+      .notNull()
+      .references(() => contasExternas.id),
+    iniciadaEm: integer('iniciada_em', { mode: 'timestamp_ms' }).notNull(),
+    finalizadaEm: integer('finalizada_em', { mode: 'timestamp_ms' }).notNull(),
+    // 'SUCESSO' ou o código do erro (contracts/server-api.md).
+    resultado: text('resultado').notNull(),
+    criadas: integer('criadas').notNull().default(0),
+    reconhecidas: integer('reconhecidas').notNull().default(0),
+    emDuvida: integer('em_duvida').notNull().default(0),
+    ignoradas: integer('ignoradas').notNull().default(0),
+  },
+  (t) => [index('sincronizacoes_conta_idx').on(t.contaExternaId, t.finalizadaEm)],
+);
+
+// ---------------------------------------------------------------------------
 // Lançamento Externo (feature 004) — cada linha de CSV ou cobrança de
 // assinatura recebida, com a decisão tomada sobre ela. Itens `PENDENTE`
 // só existem aqui: como fatura, saldo e estatísticas leem `parcelas`, eles
@@ -276,7 +339,7 @@ export const lancamentosExternos = sqliteTable(
   'lancamentos_externos',
   {
     id: text('id').primaryKey(),
-    fonte: text('fonte', { enum: ['CSV_IMPORT', 'ASSINATURA'] }).notNull(),
+    fonte: text('fonte', { enum: ['CSV_IMPORT', 'ASSINATURA', 'OPEN_FINANCE'] }).notNull(),
     // Estável por fonte — ver domain/reconciliation/entryKey.ts.
     chave: text('chave').notNull(),
     loteImportacaoId: text('lote_importacao_id').references(() => lotesImportacao.id),
@@ -296,12 +359,26 @@ export const lancamentosExternos = sqliteTable(
     numeroParcela: integer('numero_parcela'),
     criadoEm: integer('criado_em', { mode: 'timestamp_ms' }).notNull(),
     decididoEm: integer('decidido_em', { mode: 'timestamp_ms' }),
+    // Só em `OPEN_FINANCE` (feature 005). As ligações ficam NULL ao desconectar.
+    contaExternaId: text('conta_externa_id').references(() => contasExternas.id),
+    sincronizacaoId: text('sincronizacao_id').references(() => sincronizacoes.id),
+    situacaoBanco: text('situacao_banco', { enum: ['PENDENTE', 'CONFIRMADO'] }),
+    ausencias: integer('ausencias').notNull().default(0),
+    ausenteDesde: integer('ausente_desde', { mode: 'timestamp_ms' }),
+    // O banco mudou uma compra que o app não pode alterar sozinho: centavos e
+    // timestamp em ms, à espera da decisão do usuário.
+    mudancaPendente: text('mudanca_pendente', { mode: 'json' }).$type<{
+      valor?: number;
+      data?: number;
+    }>(),
   },
   (t) => [
     uniqueIndex('lancamentos_externos_fonte_chave_unique').on(t.fonte, t.chave),
     index('lancamentos_externos_compra_idx').on(t.compraId),
     index('lancamentos_externos_lote_idx').on(t.loteImportacaoId),
     index('lancamentos_externos_decisao_idx').on(t.decisao),
+    index('lancamentos_externos_conta_idx').on(t.contaExternaId),
+    index('lancamentos_externos_sincronizacao_idx').on(t.sincronizacaoId),
   ],
 );
 
