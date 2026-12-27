@@ -16,6 +16,8 @@
   atual cobre só essas duas histórias.
 - Q: O app fala com a Pluggy direto ou por um servidor pessoal? → A: Em aberto até o plano da US3. O
   servidor é mais seguro; a conexão direta é mais fácil para compartilhar o app com quem é leigo.
+  **Respondido em 2026-12-26**: servidor pessoal. US3 e US4 seguem na
+  [feature 005](../005-open-finance-servidor-pessoal/spec.md), que substitui a FR-016.
 - Q: O que fazer quando chega uma loja sem cadastro? → A: A compra entra sem estabelecimento e o app
   sugere a criação; nada é criado sozinho.
 
