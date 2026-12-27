@@ -1,3 +1,4 @@
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { readAsStringAsync } from 'expo-file-system/legacy';
@@ -32,6 +33,7 @@ import type { BackupFile, FullDataSnapshot } from '@/domain/backup/serializeBack
 import { serializeBackup } from '@/domain/backup/serializeBackup';
 import { type ValidateBackupResult, validateBackupFile } from '@/domain/backup/validateBackupFile';
 
+import type { DbExecutor } from './invoicesRepository';
 import { refreshMissingLogos } from './logoMaintenance';
 
 /** Lê todas as tabelas por completo — sem paginação (volume de uso pessoal). */
@@ -62,6 +64,21 @@ export async function exportAll(): Promise<BackupFile> {
   };
 
   return serializeBackup(snapshot);
+}
+
+/** Longe dos 32.766 parâmetros que o SQLite do celular aceita por comando. */
+const ROWS_PER_INSERT = 500;
+
+function insertInParts<T extends SQLiteTable>(
+  tx: DbExecutor,
+  table: T,
+  rows: T['$inferInsert'][],
+): void {
+  for (let start = 0; start < rows.length; start += ROWS_PER_INSERT) {
+    tx.insert(table)
+      .values(rows.slice(start, start + ROWS_PER_INSERT))
+      .run();
+  }
 }
 
 /**
@@ -99,43 +116,28 @@ export async function restoreAll(file: BackupFile): Promise<void> {
     tx.delete(categorias).run();
 
     // Insere pais antes de filhos.
-    if (data.categorias.length > 0) tx.insert(categorias).values(data.categorias).run();
-    if (data.cartoes.length > 0) tx.insert(cartoes).values(data.cartoes).run();
-    if (data.estabelecimentos.length > 0)
-      tx.insert(estabelecimentos).values(data.estabelecimentos).run();
-    if (data.tags.length > 0) tx.insert(tags).values(data.tags).run();
-    if (data.reservas.length > 0) tx.insert(reservas).values(data.reservas).run();
-    if (data.configuracoesRenda.length > 0) {
-      tx.insert(configuracoesRenda).values(data.configuracoesRenda).run();
-    }
+    insertInParts(tx, categorias, data.categorias);
+    insertInParts(tx, cartoes, data.cartoes);
+    insertInParts(tx, estabelecimentos, data.estabelecimentos);
+    insertInParts(tx, tags, data.tags);
+    insertInParts(tx, reservas, data.reservas);
+    insertInParts(tx, configuracoesRenda, data.configuracoesRenda);
     if (data.metaConsumoIdeal) tx.insert(metaConsumoIdeal).values(data.metaConsumoIdeal).run();
-    if (data.padroesReconhecimento.length > 0) {
-      tx.insert(padroesReconhecimento).values(data.padroesReconhecimento).run();
-    }
-    if (data.lancamentosReserva.length > 0) {
-      tx.insert(lancamentosReserva).values(data.lancamentosReserva).run();
-    }
-    if (data.faturas.length > 0) tx.insert(faturas).values(data.faturas).run();
-    if (data.lotesImportacao.length > 0)
-      tx.insert(lotesImportacao).values(data.lotesImportacao).run();
-    if (data.assinaturas.length > 0) tx.insert(assinaturas).values(data.assinaturas).run();
-    if (data.assinaturaTags.length > 0) tx.insert(assinaturaTags).values(data.assinaturaTags).run();
-    if (data.compras.length > 0) tx.insert(compras).values(data.compras).run();
-    if (data.compraTags.length > 0) tx.insert(compraTags).values(data.compraTags).run();
-    if (data.parcelas.length > 0) tx.insert(parcelas).values(data.parcelas).run();
-    if (data.entradasAvulsas.length > 0)
-      tx.insert(entradasAvulsas).values(data.entradasAvulsas).run();
-    if (data.conexoesExternas.length > 0) {
-      tx.insert(conexoesExternas).values(data.conexoesExternas).run();
-    }
-    if (data.contasExternas.length > 0) tx.insert(contasExternas).values(data.contasExternas).run();
-    if (data.sincronizacoes.length > 0) tx.insert(sincronizacoes).values(data.sincronizacoes).run();
-    if (data.lancamentosExternos.length > 0) {
-      tx.insert(lancamentosExternos).values(data.lancamentosExternos).run();
-    }
-    if (data.duplicatasDescartadas.length > 0) {
-      tx.insert(duplicatasDescartadas).values(data.duplicatasDescartadas).run();
-    }
+    insertInParts(tx, padroesReconhecimento, data.padroesReconhecimento);
+    insertInParts(tx, lancamentosReserva, data.lancamentosReserva);
+    insertInParts(tx, faturas, data.faturas);
+    insertInParts(tx, lotesImportacao, data.lotesImportacao);
+    insertInParts(tx, assinaturas, data.assinaturas);
+    insertInParts(tx, assinaturaTags, data.assinaturaTags);
+    insertInParts(tx, compras, data.compras);
+    insertInParts(tx, compraTags, data.compraTags);
+    insertInParts(tx, parcelas, data.parcelas);
+    insertInParts(tx, entradasAvulsas, data.entradasAvulsas);
+    insertInParts(tx, conexoesExternas, data.conexoesExternas);
+    insertInParts(tx, contasExternas, data.contasExternas);
+    insertInParts(tx, sincronizacoes, data.sincronizacoes);
+    insertInParts(tx, lancamentosExternos, data.lancamentosExternos);
+    insertInParts(tx, duplicatasDescartadas, data.duplicatasDescartadas);
   });
 
   // FR-060: as imagens não vão no backup — rebaixa em segundo plano os

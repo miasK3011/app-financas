@@ -12,6 +12,9 @@ type Statement = {
   setReturnArrays(enabled: boolean): void;
 };
 
+/** O do celular aceita bem menos parâmetros por comando que o do Node. */
+const MAX_PARAMS = 32_766;
+
 /**
  * SQLite de verdade em memória, com as migrations do app, atrás da mesma
  * interface do expo-sqlite — testa repositórios sem aparelho. Usa o módulo
@@ -49,6 +52,7 @@ export function createMemoryDb() {
       };
       return {
         executeSync(params: SqlValue[]) {
+          if (params.length > MAX_PARAMS) throw new Error('too many SQL variables');
           if (!/^\s*select/i.test(sql)) {
             const { changes, lastInsertRowid } = statement.run(...params);
             return { changes, lastInsertRowId: lastInsertRowid };
