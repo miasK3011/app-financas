@@ -7,6 +7,7 @@ import m0002 from './0002_peaceful_blade.sql';
 import m0003 from './0003_light_betty_ross.sql';
 import m0004 from './0004_clumsy_toad_men.sql';
 import m0005 from './0005_open_finance.sql';
+import m0006 from './0006_data_original_parcela.sql';
 
   export default {
     journal,
@@ -16,7 +17,8 @@ m0001,
 m0002,
 m0003,
 m0004,
-m0005
+m0005,
+m0006
     }
   }
   

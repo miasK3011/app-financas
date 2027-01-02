@@ -6,7 +6,9 @@ import type { BankTransaction, Connection } from '@/domain/openFinance/types';
 import { archiveCard, createCard } from '@/repositories/cardsRepository';
 import { importCsv } from '@/repositories/csvImportRepository';
 import {
+  listExistingDuplicates,
   listReviewItems,
+  mergeDuplicates,
   previewUndo,
   resolveAsDifferent,
   resolveAsSame,
@@ -277,6 +279,103 @@ describe('parcelas', () => {
       { numero: 3, mes: 10 },
       { numero: 4, mes: 11 },
     ]);
+    // Mostra o dia da compra; a cobrança só define a fatura.
+    expect(purchases()[0]).toMatchObject({
+      dataCompra: new Date(2026, 6, 12),
+      dataAncora: new Date(2026, 8, 13),
+    });
+  });
+
+  describe('cobrança futura de uma compra antiga', () => {
+    const future = part(3, '2026-10-05', { dataCompra: '2026-07-12T18:00:00.000Z' });
+    const bought = new Date(2026, 6, 12);
+
+    it('aparece no dia da compra, e desfazer não a trata como editada', async () => {
+      await sync(future);
+      expect(purchases()[0].dataCompra).toEqual(bought);
+      expect(installments()).toMatchObject([
+        { numero: 3, mes: 10 },
+        { numero: 4, mes: 11 },
+      ]);
+      const [batch] = await listSyncBatches();
+      await undoSync(batch.id, 'MANTER_ALTERADAS');
+      expect(purchases()).toEqual([]);
+    });
+
+    /** Como as versões anteriores gravavam: a cobrança no lugar da compra. */
+    async function syncedByOldVersion(dataCompra = new Date(2026, 9, 5)) {
+      await sync(future);
+      db.update(schema.compras).set({ dataCompra, dataAncora: null }).run();
+      db.update(schema.lancamentosExternos).set({ dataCompra: null }).run();
+    }
+
+    it('corrige a que já tinha entrado, sem mexer nas faturas', async () => {
+      await syncedByOldVersion();
+      const before = installments();
+      expect(await sync(future)).toEqual(summaryOf(0));
+      expect(purchases()).toMatchObject([
+        { dataCompra: bought, dataAncora: new Date(2026, 9, 5), parcelaAtual: 3 },
+      ]);
+      expect(installments()).toEqual(before);
+    });
+
+    it('não troca a data que o usuário escolheu', async () => {
+      const chosen = new Date(2026, 6, 20);
+      await syncedByOldVersion(chosen);
+      await sync(future);
+      expect(purchases()[0].dataCompra).toEqual(chosen);
+    });
+
+    it('editar data ou valor mantém as parcelas nas faturas do banco', async () => {
+      await sync(future);
+      const months = installments().map((item) => item.mes);
+      await updatePurchase(purchases()[0].id, {
+        dataCompra: new Date(2026, 6, 10),
+        valorTotalOriginal: 44_000,
+      });
+      expect(installments().map((item) => item.mes)).toEqual(months);
+    });
+
+    it('a parcela anterior que chega depois não perde o dia da compra', async () => {
+      await sync(future);
+      const second = part(2, '2026-09-12', { dataCompra: '2026-07-12T18:00:00.000Z' });
+      await sync(second, future);
+      expect(purchases()).toMatchObject([{ dataCompra: bought, parcelaAtual: 2 }]);
+      expect(installments().map((item) => item.numero)).toEqual([2, 3, 4]);
+    });
+  });
+
+  describe('banco que corta o nome da 2ª parcela em diante', () => {
+    const total = { total: 2 };
+    const first = part(1, '2026-09-12', {
+      descricao: 'COMERCIO LUME DE ALIMEN',
+      parcela: { numero: 1, ...total },
+    });
+    const second = part(2, '2026-11-05', {
+      descricao: 'COMERCIO LUME DE A',
+      parcela: { numero: 2, ...total },
+    });
+
+    it('as duas na mesma sincronização: uma compra só', async () => {
+      expect(await sync(first, second)).toEqual(summaryOf(1));
+      expect(installments().map((item) => item.numero)).toEqual([1, 2]);
+    });
+
+    it('a que já entrou em dobro aparece em "Possíveis duplicatas" e pode ser unida', async () => {
+      await sync({ ...second, descricao: 'OUTRA LOJA' }, first);
+      db.update(schema.compras)
+        .set({ descricao: 'COMERCIO LUME DE A' })
+        .where(eq(schema.compras.descricao, 'OUTRA LOJA'))
+        .run();
+      expect(installments()).toHaveLength(3);
+      const [offer, ...others] = await listExistingDuplicates();
+      expect(others).toEqual([]);
+      await mergeDuplicates(offer.lados[0].compraId, offer.lados[1].compraId);
+      expect(purchases().map((item) => item.descricao)).toEqual(['COMERCIO LUME DE ALIMEN']);
+      expect(installments()).toHaveLength(2);
+      expect(await sync(first, second)).toEqual(summaryOf(0));
+      expect(purchases()).toHaveLength(1);
+    });
   });
 
   it('reconhece a compra parcelada que o usuário digitou', async () => {

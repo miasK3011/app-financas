@@ -87,6 +87,11 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
 
   `purchaseDate` serve para saber quais parcelas são da mesma compra, não para datar a compra.
 
+  *(Atualização 2027-01-02)* No segundo caso a compra aparecia no dia da cobrança, que pode ser
+  futuro. Agora `dataCompra` é o `purchaseDate` e a cobrança fica em `dataAncora`, que continua
+  definindo a fatura. Sem `purchaseDate`, vale a tabela. As compras que já tinham entrado se corrigem
+  na sincronização seguinte, exceto as que o usuário datou à mão.
+
   Usar a data original com a parcela 4 poria a 4ª na fatura da 1ª. Criar as parcelas 1 a 3 mudaria
   faturas antigas (FR-025).
 - Dois grupos possíveis para a mesma parcela → revisão.
@@ -143,7 +148,9 @@ Fontes lidas em 2026-12-26. "Não confirmado" = a documentação não responde; 
   `purchaseDate` já resolve. Não entra no contrato.
 - `billForecastDate` também não entra: o app já calcula a fatura pelo dia de fechamento do cartão, e o
   servidor só envia o que é usado. Reavaliar se T024 mostrar compra na fatura errada.
-- Um banco só foi testado. As regras alternativas de R8 continuam para quando `purchaseDate` faltar.
+- *(2027-01-02)* Segundo banco testado: manda também as parcelas **futuras**, como `PENDING`. Todos os
+  lançamentos com data futura são parcela 2 em diante e trazem `purchaseDate` no passado.
+- Até 2026-12 um banco só tinha sido testado. As regras alternativas de R8 continuam para quando `purchaseDate` faltar.
 
 ## R11 — Desfazer uma sincronização
 
