@@ -160,6 +160,23 @@ export function summarizeTransactions(transactions: PluggyTransaction[], now: nu
       ).length,
     },
     'com data futura': transactions.filter((item) => Date.parse(item.date) > now).length,
+    'data futura, em detalhe': tally(
+      transactions
+        .filter((item) => Date.parse(item.date) > now)
+        .map((item) => {
+          const card = item.creditCardMetadata;
+          const numero = card?.installmentNumber;
+          const parcela = !numero ? 'sem parcela' : numero === 1 ? 'parcela 1' : 'parcela 2+';
+          const original = (iso: string | null | undefined) =>
+            !iso ? 'vazio' : Date.parse(iso) > now ? 'futuro' : 'passado';
+          return [
+            code(item.status),
+            parcela,
+            `purchaseDate ${original(card?.purchaseDate)}`,
+            `transactionDateTime ${original(card?.transactionDateTime)}`,
+          ].join(' / ');
+        }),
+    ),
     'parece pagamento de fatura pelo nome': tally(
       transactions
         .filter((item) => /pagamento/i.test(item.descriptionRaw || item.description || ''))

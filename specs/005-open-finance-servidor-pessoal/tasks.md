@@ -43,8 +43,11 @@
 
 ## Phase 5: Final
 
-- [ ] T024 Validar os cenários do `quickstart.md` no aparelho
+- [X] T024 Validar os cenários do `quickstart.md` no aparelho *(2027-01-02: confirmado pelo usuário em uso diário no aparelho, com valores batendo com as faturas; não foi um roteiro cenário a cenário)*
 - [ ] T025 Completar o guia para leigos e testar o botão "Deploy to Cloudflare"
+- [X] T026 Mostrar a compra parcelada no dia original, e não no da cobrança (`compras.data_ancora`, migração 0006), corrigindo as que já entraram (R8, atualização 2027-01-02)
+- [ ] T027 Conferir T026 no aparelho, com as compras parceladas do segundo banco
+- [X] T028 Juntar parcelas quando o banco corta o nome da 2ª em diante, e apontar em "Possíveis duplicatas" as compras que já entraram em dobro
 
 ## Dependências
 

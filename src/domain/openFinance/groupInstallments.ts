@@ -1,6 +1,9 @@
 import { addMonths, differenceInCalendarDays, format } from 'date-fns';
 
-import { normalizeDescription } from '@/domain/reconciliation/normalizeDescription';
+import {
+  isSameNameTruncated,
+  normalizeDescription,
+} from '@/domain/reconciliation/normalizeDescription';
 
 import type { BankEntry } from './types';
 
@@ -28,14 +31,18 @@ export function groupInstallments(entries: BankEntry[]): {
   const byIdentity = new Map<string, BankEntry[][]>();
   const sorted = [...entries].sort((a, b) => a.parcelaNumero - b.parcelaNumero);
   for (const entry of sorted) {
+    // Com o dia da compra, o nome pode vir cortado; sem ele, só o nome inteiro separa.
     const identity = [
-      normalizeDescription(entry.descricao),
+      entry.dataCompra
+        ? format(entry.dataCompra, 'yyyy-MM-dd')
+        : normalizeDescription(entry.descricao),
       entry.parcelasTotal,
-      entry.dataCompra ? format(entry.dataCompra, 'yyyy-MM-dd') : '',
     ].join('|');
     const siblings = byIdentity.get(identity) ?? [];
     byIdentity.set(identity, siblings);
-    const plan = siblings.find((items) => sameValue(items[0], entry));
+    const plan = siblings.find(
+      ([first]) => sameValue(first, entry) && isSameNameTruncated(first.descricao, entry.descricao),
+    );
     if (plan) {
       plan.push(entry);
     } else {
@@ -66,9 +73,7 @@ export function continuesPlan(earlier: Installment, later: Installment): boolean
   const months = later.parcelaNumero - earlier.parcelaNumero;
   if (months <= 0 || later.parcelasTotal !== earlier.parcelasTotal) return false;
   if (!sameValue(earlier, later)) return false;
-  if (normalizeDescription(earlier.descricao) !== normalizeDescription(later.descricao)) {
-    return false;
-  }
+  if (!isSameNameTruncated(earlier.descricao, later.descricao)) return false;
   // A 1ª parcela traz o dia da compra; as outras, o da cobrança.
   const expected = addMonths(earlier.data, months);
   return Math.abs(differenceInCalendarDays(later.data, expected)) <= 31;
