@@ -6,6 +6,8 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import {
   type CsvFormat,
@@ -61,7 +63,7 @@ export default function ImportarCsvScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -74,9 +76,9 @@ export default function ImportarCsvScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Importar fatura via CSV
         </Text>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 18 }}>
         <YStack gap="$2">
           <Text fontSize={13} color="$textSecondary">
             Cartão de destino

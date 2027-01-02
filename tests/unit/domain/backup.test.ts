@@ -77,6 +77,7 @@ describe('validateBackupFile', () => {
           descricaoOriginal: 'Café',
           valor: 800,
           data: new Date('2026-09-05'),
+          dataCompra: null,
           parcelaNumero: 1,
           parcelasTotal: 1,
           decisao: 'PENDENTE',

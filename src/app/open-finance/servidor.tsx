@@ -8,6 +8,7 @@ import { AppInput } from '@/components/AppInput';
 import { ErrorText } from '@/components/ErrorText';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SecondaryButton } from '@/components/SecondaryButton';
 import { TextLink } from '@/components/TextLink';
@@ -106,7 +107,12 @@ export default function ServidorScreen() {
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader title="Configurar servidor" />
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 20 + keyboardHeight, flexGrow: 1 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: 20 + keyboardHeight,
+          flexGrow: 1,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <Step number={1} title="Copie a chave do app">

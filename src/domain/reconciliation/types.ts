@@ -19,6 +19,8 @@ export type IncomingEntry = Comparable & {
   chave: string;
   fonte: EntrySource;
   data: Date;
+  /** Dia da compra original, quando a fonte informa. */
+  dataCompra?: Date | null;
   parcelaNumero: number;
 };
 
@@ -27,6 +29,8 @@ export type Candidate = Comparable & {
   compraId: string;
   numeroParcela: number;
   dataCompra: Date;
+  /** Cobrança que define a fatura, se não for a `dataCompra`. */
+  dataAncora?: Date | null;
   /** Chaves da mesma fonte do lote atual já ligadas a esta parcela. */
   chavesLigadas: string[];
   criadoEm: Date;

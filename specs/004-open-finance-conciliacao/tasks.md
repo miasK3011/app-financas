@@ -68,8 +68,8 @@
 
 ## Phase 5: Polish
 
-- [ ] T029 (parte automática feita em `tests/unit/repositories/reconciliation.test.ts`; falta o aparelho) Medir a importação de 200 linhas contra 5.000 parcelas em `tests/unit/domain/reconciliation.test.ts` e no aparelho (meta: 2 s)
-- [ ] T030 Validar no aparelho os 16 cenários de `specs/004-open-finance-conciliacao/quickstart.md`
+- [X] T029 (parte automática feita em `tests/unit/repositories/reconciliation.test.ts`; falta o aparelho) Medir a importação de 200 linhas contra 5.000 parcelas em `tests/unit/domain/reconciliation.test.ts` e no aparelho (meta: 2 s) *(2027-01-02: encerrada sem medição; o usuário não percebe lentidão ao abrir nem ao navegar)*
+- [X] T030 Validar no aparelho os 16 cenários de `specs/004-open-finance-conciliacao/quickstart.md` *(2027-01-02: confirmado pelo usuário em uso diário no aparelho, com valores batendo com as faturas; não foi um roteiro cenário a cenário)*
 - [X] T031 [P] Anotar nas specs 001 (`contracts/csv-import.md`, `contracts/subscriptions.md`) que a feature 004 mudou a importação e a geração de cobranças
 
 ## Dependencies

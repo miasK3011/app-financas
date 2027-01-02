@@ -1,5 +1,7 @@
 import { format, isSameDay } from 'date-fns';
 
+import { anchorDate } from '@/domain/installments/anchorInstallment';
+
 import { normalizeDescription } from './normalizeDescription';
 import { scoreMatch } from './scoreMatch';
 import type { Candidate, Comparable, IncomingEntry, MatchScore, Outcome } from './types';
@@ -36,7 +38,10 @@ function groupBy<T>(items: T[], keyOf: (item: T) => string): Group<T>[] {
  * só no mesmo dia (ou mesma fatura, se parcelada). Sem essa restrição, o
  * mesmo café em dias próximos viraria pergunta toda vez.
  */
-export function scoreRespectingLinks(entry: IncomingEntry, candidate: Candidate): MatchScore | null {
+export function scoreRespectingLinks(
+  entry: IncomingEntry,
+  candidate: Candidate,
+): MatchScore | null {
   const score = scoreMatch(entry, candidate);
   if (score === null || candidate.chavesLigadas.length === 0) return score;
   const plausible = entry.parcelasTotal > 1 || isSameDay(entry.data, candidate.dataCompra);
@@ -62,7 +67,7 @@ export function reconcile(
   const candidateGroups = groupBy(
     available,
     (item) =>
-      `${identityOf(item, item.dataCompra, item.numeroParcela)}|${item.chavesLigadas.length > 0}`,
+      `${identityOf(item, anchorDate(item), item.numeroParcela)}|${item.chavesLigadas.length > 0}`,
   );
   for (const group of candidateGroups) {
     group.items.sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime());

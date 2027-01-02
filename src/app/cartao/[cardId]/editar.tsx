@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Archive, ArchiveRestore, ChevronLeft, Trash2 } from 'lucide-react-native';
 import { ActivityIndicator, Alert } from 'react-native';
-import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
+import { Button, ScrollView, Text, YStack } from 'tamagui';
 
 import { CardForm } from '@/components/CardForm';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { useCard } from '@/hooks/useCards';
 import {
   archiveCard,
@@ -89,7 +91,7 @@ export default function EditarCartaoScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -102,10 +104,10 @@ export default function EditarCartaoScreen() {
         <Text fontFamily="$heading" fontSize={19} fontWeight="600" color="$text">
           Editar cartão
         </Text>
-      </XStack>
+      </HeaderBar>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, gap: 28 }}
+        contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 28 }}
         keyboardShouldPersistTaps="handled"
       >
         <CardForm

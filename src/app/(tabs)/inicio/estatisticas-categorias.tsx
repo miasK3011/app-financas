@@ -10,6 +10,8 @@ import { DonutChart } from '@/components/DonutChart';
 import { IconAvatar } from '@/components/IconAvatar';
 import { Money } from '@/components/Money';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import {
   type CategoryShare,
   formatSharePct,
@@ -135,7 +137,7 @@ export default function EstatisticasCategoriasScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -155,9 +157,9 @@ export default function EstatisticasCategoriasScreen() {
             </Text>
           )}
         </YStack>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 20 }}>
         {loading && !stats ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : !stats || chartShares.length === 0 ? (

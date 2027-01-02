@@ -8,6 +8,8 @@ import { Money } from '@/components/Money';
 import { MoneyInput } from '@/components/MoneyInput';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import {
@@ -122,7 +124,7 @@ export default function RendaScreen() {
 
   return (
     <Screen>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -135,10 +137,15 @@ export default function RendaScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Renda & Entradas
         </Text>
-      </XStack>
+      </HeaderBar>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING, gap: 22 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: FAB_SCROLL_PADDING,
+          gap: 22,
+        }}
       >
         <YStack
           backgroundColor="$surface"

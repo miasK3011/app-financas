@@ -10,6 +10,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { CardAvatar } from '@/components/CardAvatar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SecondaryButton } from '@/components/SecondaryButton';
 import { defaultStartDate } from '@/domain/openFinance/syncRules';
@@ -185,7 +186,9 @@ export default function AssociarCartoesScreen() {
       {loading || (loadingCards && cards.length === 0) ? (
         <ActivityIndicator style={{ marginTop: 24 }} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 20, flexGrow: 1 }}>
+        <ScrollView
+          contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, flexGrow: 1 }}
+        >
           <Text fontSize={14.5} lineHeight={22} color="$textSecondary" marginBottom={8}>
             {contas.length > 0
               ? 'Qual cartão do app recebe as compras de cada cartão deste banco?'

@@ -10,6 +10,8 @@ import { AppInput } from '@/components/AppInput';
 import { FormCard } from '@/components/FormCard';
 import { MoneyInput } from '@/components/MoneyInput';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TagInput } from '@/components/TagInput';
 import { type Category, listCategories } from '@/repositories/categoriesRepository';
@@ -147,7 +149,7 @@ export default function AssinaturaEditarScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" justifyContent="space-between" padding={20} paddingBottom={0}>
+      <HeaderBar justifyContent="space-between">
         <XStack alignItems="center" gap="$3">
           <Button
             onPress={() => router.back()}
@@ -173,9 +175,9 @@ export default function AssinaturaEditarScreen() {
         >
           Salvar
         </Button>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 18 }}>
         <FormCard title="Detalhes">
           <YStack gap="$2">
             <Text fontSize={13} color="$textSecondary">

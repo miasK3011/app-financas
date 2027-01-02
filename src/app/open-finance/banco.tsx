@@ -8,6 +8,7 @@ import { ErrorText } from '@/components/ErrorText';
 import { IconAvatar } from '@/components/IconAvatar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SecondaryButton } from '@/components/SecondaryButton';
 import { TextLink } from '@/components/TextLink';
@@ -61,7 +62,12 @@ export default function BancoScreen() {
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader title="Adicionar banco" />
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 20 + keyboardHeight, flexGrow: 1 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: 20 + keyboardHeight,
+          flexGrow: 1,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <Text fontSize={14.5} lineHeight={22} color="$textSecondary">

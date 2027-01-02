@@ -66,6 +66,20 @@ export function isSpecificName(raw: string): boolean {
   );
 }
 
+const MIN_TRUNCATED_LENGTH = 8;
+
+/**
+ * Mesmo nome, ou um é o começo do outro: há banco que corta o nome da 2ª
+ * parcela em diante ("COMERCIO DE ALIMEN" → "COMERCIO DE A").
+ */
+export function isSameNameTruncated(a: string, b: string): boolean {
+  const left = normalizeDescription(a);
+  const right = normalizeDescription(b);
+  if (left === right) return true;
+  const [shorter, longer] = left.length < right.length ? [left, right] : [right, left];
+  return shorter.length >= MIN_TRUNCATED_LENGTH && longer.startsWith(shorter);
+}
+
 /** Um nome contido no outro, ou ao menos uma palavra não genérica em comum. */
 export function isNameCompatible(a: string, b: string): boolean {
   const left = normalizeDescription(a);

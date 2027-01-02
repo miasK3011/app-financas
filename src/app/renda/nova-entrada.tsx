@@ -9,6 +9,8 @@ import { AppInput } from '@/components/AppInput';
 import { FormCard } from '@/components/FormCard';
 import { MoneyInput } from '@/components/MoneyInput';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { useMonthBalance } from '@/hooks/useMonthBalance';
 
 const formSchema = z.object({
@@ -41,7 +43,7 @@ export default function NovaEntradaAvulsaScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" justifyContent="space-between" padding={20} paddingBottom={0}>
+      <HeaderBar justifyContent="space-between">
         <XStack alignItems="center" gap="$3">
           <Button
             onPress={() => router.back()}
@@ -66,9 +68,9 @@ export default function NovaEntradaAvulsaScreen() {
         >
           Salvar
         </Button>
-      </XStack>
+      </HeaderBar>
 
-      <YStack flex={1} backgroundColor="$bg" padding={20} gap="$4">
+      <YStack flex={1} backgroundColor="$bg" padding={20} paddingTop={HEADER_CONTENT_TOP} gap="$4">
         <FormCard title="Detalhes">
           <YStack gap="$2">
             <Text fontSize={13} color="$textSecondary">

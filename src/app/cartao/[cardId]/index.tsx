@@ -10,6 +10,8 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { CardAvatar } from '@/components/CardAvatar';
 import { CardPlate, cardPlateColors } from '@/components/CardPlate';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { StatusBadge } from '@/components/StatusBadge';
 import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import { shouldShowResponsibilitySummary } from '@/domain/expenseSplitting/shouldShowResponsibilitySummary';
@@ -63,7 +65,7 @@ export default function CartaoFaturasScreen() {
 
   return (
     <Screen>
-      <XStack alignItems="center" justifyContent="space-between" padding={20} paddingBottom={0}>
+      <HeaderBar justifyContent="space-between">
         <XStack alignItems="center" gap="$3">
           <Button
             onPress={() => router.back()}
@@ -88,10 +90,15 @@ export default function CartaoFaturasScreen() {
           borderWidth={1}
           icon={<Pencil size={16} />}
         />
-      </XStack>
+      </HeaderBar>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING, gap: 22 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: FAB_SCROLL_PADDING,
+          gap: 22,
+        }}
       >
         {/* FR-059: "plástico" na cor do cartão, com o logotipo. */}
         <CardPlate cor={card?.cor} minHeight={118}>

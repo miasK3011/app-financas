@@ -6,6 +6,8 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { TransactionAvatar } from '@/components/TransactionAvatar';
 import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import {
@@ -30,7 +32,7 @@ export default function EstabelecimentosScreen() {
 
   return (
     <Screen>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -43,9 +45,15 @@ export default function EstabelecimentosScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Estabelecimentos
         </Text>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING }}>
+      <ScrollView
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: FAB_SCROLL_PADDING,
+        }}
+      >
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : establishments.length === 0 ? (

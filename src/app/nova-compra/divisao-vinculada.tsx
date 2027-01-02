@@ -6,6 +6,8 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { Money } from '@/components/Money';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import {
   type CashEntry,
   linkCashEntryToCompra,
@@ -45,7 +47,7 @@ export default function NovaCompraDivisaoVinculadaScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -58,9 +60,9 @@ export default function NovaCompraDivisaoVinculadaScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Vincular entrada avulsa
         </Text>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 18 }}>
         <Text fontSize={13} color="$textSecondary">
           Escolha uma entrada avulsa (ex.: um reembolso já recebido) para vincular a esta compra.
         </Text>

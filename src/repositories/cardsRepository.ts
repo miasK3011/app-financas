@@ -17,7 +17,7 @@ import {
   parcelas,
 } from '@/db/schema';
 import { allocateInstallmentNumber } from '@/domain/installments/allocateInstallmentsToInvoices';
-import { anchorInstallment } from '@/domain/installments/anchorInstallment';
+import { anchorDate, anchorInstallment } from '@/domain/installments/anchorInstallment';
 import { computeInvoiceDates } from '@/domain/invoices/computeInvoiceDates';
 
 import { deleteEmptyUnpaidInvoices, ensureInvoice } from './invoicesRepository';
@@ -111,7 +111,7 @@ export async function updateCard(id: string, input: CardInput): Promise<void> {
       const { year, month } = allocateInstallmentNumber(
         parcela.numero,
         card,
-        compra.dataCompra,
+        anchorDate(compra),
         anchorInstallment(compra),
       );
       const invoice = ensureInvoice(tx, card, year, month);

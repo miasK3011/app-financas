@@ -5,21 +5,23 @@ import { ActivityIndicator, Alert } from 'react-native';
 import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import type { BackupFile } from '@/domain/backup/serializeBackup';
 import { readAndValidateBackupFile, restoreAll } from '@/repositories/backupRepository';
 import { colors } from '@/theme/colors';
 
 export default function BackupConfirmarScreen() {
   const router = useRouter();
-  const { uri } = useLocalSearchParams<{ uri: string }>();
+  const { arquivo } = useLocalSearchParams<{ arquivo: string }>();
   const [file, setFile] = useState<BackupFile>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
-    if (!uri) return;
-    readAndValidateBackupFile(uri).then((result) => {
+    if (!arquivo) return;
+    readAndValidateBackupFile(arquivo).then((result) => {
       if (result.valid) {
         setFile(result.file);
       } else {
@@ -27,7 +29,7 @@ export default function BackupConfirmarScreen() {
       }
       setLoading(false);
     });
-  }, [uri]);
+  }, [arquivo]);
 
   const handleConfirm = () => {
     if (!file) return;
@@ -68,7 +70,7 @@ export default function BackupConfirmarScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -81,9 +83,9 @@ export default function BackupConfirmarScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Confirmar restauração
         </Text>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 22 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 22 }}>
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : error ? (

@@ -13,7 +13,7 @@ import {
   faturas,
   sincronizacoes,
 } from '@/db/schema';
-import { canStartMidway } from '@/domain/installments/anchorInstallment';
+import { canStartMidway, purchaseDates } from '@/domain/installments/anchorInstallment';
 import { bankName, isGenericBankName } from '@/domain/openFinance/bankName';
 import { classifyTransaction, toBankEntry } from '@/domain/openFinance/bankEntry';
 import { describeSyncError, type SyncErrorCode } from '@/domain/openFinance/errorMessages';
@@ -479,6 +479,7 @@ function applyTransactions(
     estabelecimentoId: matchEstablishment(entry.descricao).estabelecimentoId,
     valor: entry.valor,
     data: entry.data,
+    dataCompra: entry.dataCompra,
     assinaturaId: null,
     parcelaNumero: entry.parcelaNumero,
     parcelasTotal: entry.parcelasTotal,
@@ -643,6 +644,7 @@ function refreshKnownEntry(
       mudancaPendente = null;
     }
   }
+  if (compra) showOriginalDate(tx, compra, row, entry);
   tx.update(lancamentosExternos)
     .set({
       chave: entry.chave,
@@ -650,12 +652,36 @@ function refreshKnownEntry(
       situacaoBanco: entry.situacao,
       valor: entry.valor,
       data: entry.data,
+      dataCompra: entry.dataCompra,
       ausencias: 0,
       ausenteDesde: null,
       mudancaPendente,
     })
     .where(eq(lancamentosExternos.id, row.id))
     .run();
+}
+
+/** O banco varia em alguns dias a data de uma mesma cobrança. */
+const BILLING_DATE_DRIFT_DAYS = 5;
+
+/**
+ * Corrige a Compra que entrou com a data da cobrança no lugar da original,
+ * antes de o app separar as duas. A fatura não muda, e uma data que o usuário
+ * tenha escolhido fica.
+ */
+function showOriginalDate(
+  tx: DbExecutor,
+  compra: typeof compras.$inferSelect,
+  row: ExternalEntry,
+  entry: BankEntry,
+): void {
+  if (compra.origem !== 'OPEN_FINANCE' || compra.dataAncora) return;
+  if ((row.numeroParcela ?? row.parcelaNumero) !== compra.parcelaAtual) return;
+  const drift = Math.abs(differenceInCalendarDays(compra.dataCompra, row.data));
+  if (drift > BILLING_DATE_DRIFT_DAYS) return;
+  const dates = purchaseDates({ ...entry, data: compra.dataCompra });
+  if (!dates.dataAncora) return;
+  tx.update(compras).set(dates).where(eq(compras.id, compra.id)).run();
 }
 
 type BankChange = { valor?: number; data?: number };

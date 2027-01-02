@@ -8,6 +8,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Money } from '@/components/Money';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SecondaryButton } from '@/components/SecondaryButton';
 import type { UndoReason } from '@/domain/reconciliation/planUndo';
@@ -217,7 +218,7 @@ export default function ImportacoesScreen() {
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader title="Importações" />
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP }}>
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : batches.length === 0 ? (
