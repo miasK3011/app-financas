@@ -118,6 +118,8 @@ const compraSchema = z.object({
   descricao: z.string(),
   valorTotalOriginal: z.number(),
   dataCompra: z.coerce.date(),
+  // Ausente em backups anteriores à data original das parcelas do banco.
+  dataAncora: z.coerce.date().nullable().default(null),
   formaPagamento: z.enum(['PIX', 'CARTAO']),
   cartaoId: z.string().nullable(),
   parcelasTotal: z.number(),
@@ -164,6 +166,7 @@ const lancamentoExternoSchema = z.object({
   descricaoOriginal: z.string(),
   valor: z.number(),
   data: z.coerce.date(),
+  dataCompra: z.coerce.date().nullable().default(null),
   parcelaNumero: z.number(),
   parcelasTotal: z.number(),
   decisao: z.enum(['LIGADO', 'CRIADO', 'PENDENTE', 'IGNORADO', 'EXCLUIDO']),

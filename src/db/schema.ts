@@ -206,6 +206,9 @@ export const compras = sqliteTable('compras', {
   descricao: text('descricao').notNull(),
   valorTotalOriginal: integer('valor_total_original').notNull(),
   dataCompra: integer('data_compra', { mode: 'timestamp_ms' }).notNull(),
+  // Cobrança da `parcelaAtual`, quando o banco informa também o dia da compra:
+  // é ela que define a fatura. NULL = a própria `dataCompra` define.
+  dataAncora: integer('data_ancora', { mode: 'timestamp_ms' }),
   formaPagamento: text('forma_pagamento', { enum: ['PIX', 'CARTAO'] }).notNull(),
   cartaoId: text('cartao_id').references(() => cartoes.id),
   parcelasTotal: integer('parcelas_total').notNull().default(1),
@@ -350,6 +353,8 @@ export const lancamentosExternos = sqliteTable(
     // Centavos DESTA parcela, com sinal.
     valor: integer('valor').notNull(),
     data: integer('data', { mode: 'timestamp_ms' }).notNull(),
+    // Dia da compra original, quando o banco informa; `data` pode ser a da cobrança.
+    dataCompra: integer('data_compra', { mode: 'timestamp_ms' }),
     parcelaNumero: integer('parcela_numero').notNull().default(1),
     parcelasTotal: integer('parcelas_total').notNull().default(1),
     decisao: text('decisao', {

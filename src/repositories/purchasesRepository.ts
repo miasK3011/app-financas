@@ -18,7 +18,11 @@ import {
 import { resolveResponsibility } from '@/domain/expenseSplitting/resolveResponsibility';
 import { validateManualResponsibility } from '@/domain/expenseSplitting/validateManualResponsibility';
 import { allocateInstallmentsToInvoices } from '@/domain/installments/allocateInstallmentsToInvoices';
-import { anchorInstallment, canStartMidway } from '@/domain/installments/anchorInstallment';
+import {
+  anchorDate,
+  anchorInstallment,
+  canStartMidway,
+} from '@/domain/installments/anchorInstallment';
 import { splitInstallments } from '@/domain/installments/splitInstallments';
 import { computeInvoiceStatus } from '@/domain/invoices/computeInvoiceStatus';
 import { subscriptionEntryKey } from '@/domain/reconciliation/entryKey';
@@ -98,7 +102,7 @@ function writeInstallments(
   const allocations = allocateInstallmentsToInvoices(
     plan,
     card,
-    compra.dataCompra,
+    anchorDate(compra),
     anchorInstallment(compra),
   );
 
@@ -123,6 +127,8 @@ export type NewPurchase = {
   descricao: string;
   valorTotalOriginal: number;
   dataCompra: Date;
+  /** Cobrança da `parcelaAtual`, se não for ela a `dataCompra` (`purchaseDates`). */
+  dataAncora?: Date | null;
   /** `null` = Pix. */
   card: typeof cartoes.$inferSelect | null;
   parcelasTotal?: number;
@@ -170,6 +176,7 @@ export function insertPurchase(executor: DbExecutor, input: NewPurchase): Purcha
       descricao: parsed.descricao,
       valorTotalOriginal: parsed.valorTotalOriginal,
       dataCompra: parsed.dataCompra,
+      dataAncora: canStartMidway(origem) ? input.dataAncora : null,
       formaPagamento: parsed.formaPagamento,
       cartaoId: card?.id ?? null,
       parcelasTotal: parsed.parcelasTotal,
@@ -485,7 +492,10 @@ export async function updatePurchase(
   const compra = await getPurchase(compraId);
   if (!compra) return;
 
-  const dbUpdates: UpdatePurchaseInput & { estabelecimentoManual?: boolean } = { ...updates };
+  const dbUpdates: UpdatePurchaseInput & {
+    estabelecimentoManual?: boolean;
+    dataAncora?: null;
+  } = { ...updates };
   if ('estabelecimentoId' in updates) {
     dbUpdates.estabelecimentoManual = true;
     // Trocou de Estabelecimento e a Compra segue sem Categoria: herda a dele.
@@ -510,6 +520,7 @@ export async function updatePurchase(
     if (merged.formaPagamento === 'PIX') {
       dbUpdates.cartaoId = null;
       dbUpdates.parcelasTotal = 1;
+      dbUpdates.dataAncora = null;
     }
     purchaseSchema.parse({
       descricao: merged.descricao,

@@ -127,6 +127,16 @@ describe('groupInstallments', () => {
     expect(grupos.map((group) => group.map((item) => item.chave))).toEqual([['p1', 'p2']]);
   });
 
+  it('junta mesmo quando o banco corta o nome das parcelas seguintes', () => {
+    const first = part(1, { descricao: 'COMERCIO LUME DE ALIMEN' });
+    const second = part(2, { descricao: 'COMERCIO LUME DE A', data: day(10, 14) });
+    expect(groupInstallments([second, first]).grupos).toEqual([[first, second]]);
+    expect(continuesPlan(first, second)).toBe(true);
+    // Lojas diferentes no mesmo dia e valor continuam separadas.
+    const other = part(2, { chave: 'x', descricao: 'COMERCIO HORIZONTE' });
+    expect(groupInstallments([first, other]).grupos).toHaveLength(2);
+  });
+
   it('separa compras de dias ou valores diferentes', () => {
     const { grupos } = groupInstallments([
       part(1),

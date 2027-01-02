@@ -1,7 +1,8 @@
 import { differenceInCalendarDays, isSameDay } from 'date-fns';
 
-import type { PurchaseOrigin } from '@/domain/installments/anchorInstallment';
+import { anchorDate, type PurchaseOrigin } from '@/domain/installments/anchorInstallment';
 
+import { isSameNameTruncated } from './normalizeDescription';
 import { scoreMatch } from './scoreMatch';
 import type { Candidate, Comparable, InvoicePeriod } from './types';
 
@@ -11,6 +12,7 @@ export type ExistingPurchase = Omit<Comparable, 'valor' | 'faturaPeriodo'> & {
   origem: PurchaseOrigin;
   loteImportacaoId: string | null;
   dataCompra: Date;
+  dataAncora?: Date | null;
   criadoEm: Date;
   parcelas: { numero: number; valor: number; faturaPeriodo: InvoicePeriod | null }[];
 };
@@ -26,6 +28,16 @@ export function duplicatePair(a: string, b: string): DuplicatePair {
 }
 
 function canBeDuplicates(a: ExistingPurchase, b: ExistingPurchase): boolean {
+  if (a.origem === 'OPEN_FINANCE' && b.origem === 'OPEN_FINANCE') {
+    // Uma compra que entrou em duas porque o banco cortou o nome das parcelas
+    // seguintes. Começando na mesma parcela, são dois gastos reais.
+    return (
+      a.parcelasTotal > 1 &&
+      a.parcelas[0]?.numero !== b.parcelas[0]?.numero &&
+      isSameDay(a.dataCompra, b.dataCompra) &&
+      isSameNameTruncated(a.descricao, b.descricao)
+    );
+  }
   if (a.origem === b.origem) {
     // Repetições digitadas ou do mesmo arquivo são gastos reais.
     if (a.origem !== 'CSV_IMPORT' || a.loteImportacaoId === b.loteImportacaoId) return false;
@@ -50,7 +62,7 @@ function sharesAnInstallment(a: ExistingPurchase, b: ExistingPurchase): boolean 
         ...a,
         chave: a.compraId,
         fonte: 'CSV_IMPORT' as const,
-        data: a.dataCompra,
+        data: anchorDate(a),
         parcelaNumero: left.numero,
         valor: left.valor,
         faturaPeriodo: left.faturaPeriodo,

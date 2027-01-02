@@ -37,7 +37,10 @@ export function scoreMatch(entry: IncomingEntry, candidate: Candidate): MatchSco
   // Antes das contas de data: descarta quase todas as candidatas.
   if (!sameValue && !isSubscription) return null;
 
-  const days = Math.abs(differenceInCalendarDays(entry.data, candidate.dataCompra));
+  const daysFrom = (date: Date) => Math.abs(differenceInCalendarDays(entry.data, date));
+  const days = candidate.dataAncora
+    ? Math.min(daysFrom(candidate.dataCompra), daysFrom(candidate.dataAncora))
+    : daysFrom(candidate.dataCompra);
   const sameDay = days === 0;
   // A data de uma parcela pode ser a da compra ou a da cobrança (research R4).
   const near =

@@ -17,7 +17,7 @@ import {
   lotesImportacao,
   parcelas,
 } from '@/db/schema';
-import { canStartMidway } from '@/domain/installments/anchorInstallment';
+import { canStartMidway, purchaseDates } from '@/domain/installments/anchorInstallment';
 import { suggestLearnablePattern } from '@/domain/establishmentMatching/suggestLearnablePattern';
 import { allocateInstallmentNumber } from '@/domain/installments/allocateInstallmentsToInvoices';
 import { isSimilar } from '@/domain/openFinance/matchKnownEntries';
@@ -86,6 +86,7 @@ function loadCandidates(tx: DbExecutor, cartaoId: string | null, fonte: EntrySou
       estabelecimentoId: compras.estabelecimentoId,
       valor: parcelas.valor,
       dataCompra: compras.dataCompra,
+      dataAncora: compras.dataAncora,
       parcelasTotal: compras.parcelasTotal,
       parcelaAtual: compras.parcelaAtual,
       origem: compras.origem,
@@ -175,6 +176,7 @@ export function insertEntry(
       descricaoOriginal: entry.descricao,
       valor: entry.valor,
       data: entry.data,
+      dataCompra: entry.dataCompra,
       parcelaNumero: entry.parcelaNumero,
       parcelasTotal: entry.parcelasTotal,
       decisao: 'PENDENTE',
@@ -241,7 +243,7 @@ function linkEntry(
     if (!canStartMidway(compra.origem) || numeroParcela >= compra.parcelaAtual) {
       throw new StaleReviewError('Esta parcela não existe mais');
     }
-    startPurchaseAt(tx, compraId, numeroParcela, entry.data);
+    startPurchaseAt(tx, compra, numeroParcela, entry);
   }
 
   if (entry.assinaturaId && !compra.assinaturaId) {
@@ -264,9 +266,22 @@ export function hasInstallment(tx: DbExecutor, compraId: string, numero: number)
 }
 
 /** Uma Compra de CSV ou do banco guarda a data da sua primeira parcela conhecida: mudam juntas. */
-function startPurchaseAt(tx: DbExecutor, compraId: string, parcelaAtual: number, data: Date): void {
-  tx.update(compras).set({ parcelaAtual, dataCompra: data }).where(eq(compras.id, compraId)).run();
-  rebuildInstallmentsIn(tx, compraId);
+function startPurchaseAt(
+  tx: DbExecutor,
+  compra: Purchase,
+  parcelaAtual: number,
+  { data, dataCompra }: Pick<ExternalEntry, 'data' | 'dataCompra'>,
+): void {
+  // A fatura em CSV não informa o dia da compra: vale o que o banco já disse.
+  const known = dataCompra ?? (compra.dataAncora ? compra.dataCompra : null);
+  tx.update(compras)
+    .set({
+      parcelaAtual,
+      ...purchaseDates({ data, dataCompra: known, parcelaNumero: parcelaAtual }),
+    })
+    .where(eq(compras.id, compra.id))
+    .run();
+  rebuildInstallmentsIn(tx, compra.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -315,6 +330,7 @@ function toIncomingEntry(
     estabelecimentoId,
     valor: entry.valor,
     data: entry.data,
+    dataCompra: entry.dataCompra,
     assinaturaId: entry.assinaturaId,
     parcelaNumero: entry.parcelaNumero,
     parcelasTotal: entry.parcelasTotal,
@@ -609,7 +625,7 @@ export function insertPurchaseFromEntry(
     descricao: entry.descricao,
     // O valor do lançamento é o da parcela; a Compra guarda o total.
     valorTotalOriginal: entry.valor * entry.parcelasTotal,
-    dataCompra: entry.data,
+    ...purchaseDates(entry),
     card,
     parcelasTotal: entry.parcelasTotal,
     parcelaAtual: entry.parcelaNumero,
@@ -797,7 +813,7 @@ export function buildUndoPreview(
           ? {
               descricao: entry.descricaoOriginal,
               valorTotalOriginal: entry.valor * entry.parcelasTotal,
-              dataCompra: entry.data,
+              dataCompra: purchaseDates(entry).dataCompra,
             }
           : null,
         temDadosDoUsuario:
@@ -882,7 +898,7 @@ export function dropInstallmentsAddedByUndone(tx: DbExecutor, compraId: string):
     .orderBy(asc(lancamentosExternos.numeroParcela))
     .get();
   if (first?.numeroParcela && first.numeroParcela > compra.parcelaAtual) {
-    startPurchaseAt(tx, compraId, first.numeroParcela, first.data);
+    startPurchaseAt(tx, compra, first.numeroParcela, first);
   }
 }
 

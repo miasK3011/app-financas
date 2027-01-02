@@ -1,5 +1,4 @@
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
-import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { readAsStringAsync } from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -168,66 +167,42 @@ export async function exportBackupToFile(): Promise<void> {
 }
 
 /**
- * Bug conhecido do Expo Go no Android (não específico deste app —
- * expo/expo#21792, aberto desde o SDK 48 e ainda presente no SDK 57):
- * o Expo Go carrega várias versões de cada módulo nativo lado a lado
- * ("versioned modules"), e o `DocumentPicker` e o `FileSystem` acabam
- * lendo a URI `content://` a partir de Contexts Android DIFERENTES —
- * a permissão de leitura concedida pelo seletor (via
- * `ACTION_OPEN_DOCUMENT`) fica presa ao Context que a recebeu, então
- * o `FileSystem` nunca a enxerga, e toda tentativa de ler a URI
- * diretamente falha com "Permission Denial… requires
- * ACTION_OPEN_DOCUMENT" — não importa qual provedor (Downloads,
- * armazenamento externo, etc.) nem qual API (nova ou legada) tenta.
- * Isso não acontece num build nativo standalone, só no Expo Go.
+ * T064, parte 1: abre o seletor de arquivo e copia o escolhido para o cache do
+ * app, para lê-lo quantas vezes precisar. Retorna o NOME da cópia, ou `null` se
+ * o usuário cancelar. Nunca o caminho: no Expo Go a pasta se chama
+ * "%40dono%2Fapp", e passar o URI como parâmetro de rota o decodifica e faz
+ * apontar para uma pasta que não existe.
  *
- * O contorno confirmado pela comunidade (mesma issue): pedir pro
- * `expo-file-system` copiar o arquivo pela SUA PRÓPRIA função de cópia
- * (que passa por um caminho do SO diferente da leitura direta e não
- * esbarra nesse mesmo problema de Context) para dentro do cache do
- * nosso próprio app, e só então ler o arquivo já copiado. Usar a
- * mesma família de API (a nova, `File`) tanto para copiar quanto para
- * ler evita mais uma inconsistência: uma primeira tentativa usando a
- * API legada (`copyAsync`) pra copiar produziu um arquivo que nem ela
- * mesma, nem a nova, conseguiam reler depois ("Missing READ
- * permission"/"isn't readable") — sintoma idêntico ao bug original,
- * mas agora dentro do cache do próprio app.
+ * Usa o seletor do próprio `expo-file-system`, não o `expo-document-picker`:
+ * no Expo Go cada módulo tem seu Context Android, e a permissão de leitura
+ * dada a um não vale para o outro (issue #1, expo/expo#21792). Aceita qualquer
+ * tipo porque um `.json` recebido de outro aparelho pode chegar sem o tipo
+ * certo; quem recusa arquivo errado é `validateBackupFile`.
  */
-async function copyPickedFileToOwnCache(uri: string, name: string): Promise<string> {
-  const source = new File(uri);
-  const destination = new File(Paths.cache, `backup-import-${Date.now()}-${name}`);
-  if (destination.exists) destination.delete();
-  await source.copy(destination);
-  return destination.uri;
-}
-
-/**
- * T064, parte 1: abre o seletor de arquivo nativo e já copia o arquivo
- * escolhido para o cache do nosso próprio app (ver
- * `copyPickedFileToOwnCache`) — a partir daí, a URI retornada é sempre
- * um `file://` local sem nenhuma restrição de permissão, pronta para
- * `readAndValidateBackupFile` ler quantas vezes precisar. Retorna
- * `null` se o usuário cancelar.
- */
-export async function pickBackupFileUri(): Promise<string | null> {
-  const result = await DocumentPicker.getDocumentAsync({
-    type: 'application/json',
-    copyToCacheDirectory: false,
-  });
-  if (result.canceled || !result.assets?.[0]) {
-    return null;
-  }
-  const asset = result.assets[0];
-  return copyPickedFileToOwnCache(asset.uri, asset.name);
-}
-
-/** Lê o conteúdo textual de uma URI de arquivo já local (dentro do cache do próprio app). */
-async function readFileText(uri: string): Promise<string> {
+export async function pickBackupFile(): Promise<string | null> {
+  let picked: File;
   try {
-    return await new File(uri).text();
+    // A forma com objeto de opções trata qualquer erro como cancelamento.
+    picked = (await File.pickFileAsync(undefined, '*/*')) as File;
+  } catch (error) {
+    if (/cancel/i.test(`${(error as { code?: string }).code} ${(error as Error).message}`)) {
+      return null;
+    }
+    throw error;
+  }
+  const name = `backup-import-${Date.now()}.json`;
+  await picked.copy(new File(Paths.cache, name));
+  return name;
+}
+
+/** Lê a cópia que `pickBackupFile` deixou no cache do app. */
+async function readFileText(name: string): Promise<string> {
+  const file = new File(Paths.cache, name);
+  try {
+    return await file.text();
   } catch (newApiError) {
     try {
-      return await readAsStringAsync(uri);
+      return await readAsStringAsync(file.uri);
     } catch (legacyApiError) {
       throw new Error(`${(newApiError as Error).message} / ${(legacyApiError as Error).message}`);
     }
@@ -242,12 +217,12 @@ async function readFileText(uri: string): Promise<string> {
  * sistema operacional, para dar um diagnóstico acionável em vez de um
  * "arquivo inválido" genérico.
  */
-export async function readAndValidateBackupFile(uri: string): Promise<ValidateBackupResult> {
+export async function readAndValidateBackupFile(name: string): Promise<ValidateBackupResult> {
   let text: string;
   try {
-    text = await readFileText(uri);
+    text = await readFileText(name);
   } catch (error) {
-    console.error('[backup] falha ao ler arquivo selecionado', uri, error);
+    console.error('[backup] falha ao ler arquivo selecionado', name, error);
     return {
       valid: false,
       reason: `Não foi possível ler o arquivo selecionado: ${(error as Error).message}`,

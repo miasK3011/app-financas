@@ -47,3 +47,7 @@ tests/fixtures/*real*.csv
 .dev.vars*
 !.dev.vars.example
 .wrangler/
+
+# Backups reais do app — dados financeiros pessoais, nunca neste repo público
+/backups/
+app-financas-backup-*.json
