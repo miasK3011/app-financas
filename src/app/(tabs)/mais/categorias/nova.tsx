@@ -9,6 +9,8 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 import { AppInput } from '@/components/AppInput';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { CATEGORY_ICON_OPTIONS, getIconColors } from '@/domain/shared/categoryIcons';
 import {
   type CategoryInput,
@@ -41,7 +43,7 @@ export default function CategoriaCriarScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -54,9 +56,9 @@ export default function CategoriaCriarScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Nova categoria
         </Text>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 18 }}>
         <YStack gap="$2">
           <Text fontSize={13} color="$textSecondary">
             Nome

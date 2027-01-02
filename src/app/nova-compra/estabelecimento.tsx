@@ -10,6 +10,8 @@ import { AppInput } from '@/components/AppInput';
 import { CategoryChips } from '@/components/CategoryChips';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { TransactionAvatar } from '@/components/TransactionAvatar';
 import { CATEGORY_ICON_OPTIONS, getIconColors } from '@/domain/shared/categoryIcons';
 import { suggestInitialPattern } from '@/domain/establishmentMatching/suggestInitialPattern';
@@ -100,7 +102,7 @@ export default function NovaCompraEstabelecimentoScreen() {
   if (creating) {
     return (
       <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+        <HeaderBar>
           <Button
             onPress={() => setCreating(false)}
             circular
@@ -113,9 +115,11 @@ export default function NovaCompraEstabelecimentoScreen() {
           <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
             Novo estabelecimento
           </Text>
-        </XStack>
+        </HeaderBar>
 
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
+        <ScrollView
+          contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 18 }}
+        >
           <YStack gap="$2">
             <Text fontSize={13} color="$textSecondary">
               Nome
@@ -187,7 +191,7 @@ export default function NovaCompraEstabelecimentoScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -200,9 +204,9 @@ export default function NovaCompraEstabelecimentoScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Estabelecimento
         </Text>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP }}>
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : (

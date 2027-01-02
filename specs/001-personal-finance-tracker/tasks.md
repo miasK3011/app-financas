@@ -587,7 +587,8 @@ cadastrada, sem aplicação automática (FR-019 a FR-021).
 
 **Purpose**: Validação final e qualidade transversal a todas as stories.
 
-- [ ] T126 [P] **Bloqueado — precisa de dispositivo Android real** (sem SDK/emulador neste
+- [X] T126 [P] *(2027-01-02: confirmado pelo usuário em uso diário no aparelho, com valores batendo com as faturas; não foi um roteiro cenário a cenário)*
+      (antes bloqueado: sem SDK/emulador neste
       ambiente). Rodar `quickstart.md` de ponta a ponta via Expo Go, conferindo os 7 cenários
 - [X] T127 (parcial) [P] Revisão estática de contraste concluída: hex de `textSecondary`/
       `textTertiary` em `src/theme/colors.ts` conferidos contra `design-brief.md` §3.1 — os
@@ -599,7 +600,7 @@ cadastrada, sem aplicação automática (FR-019 a FR-021).
       Jest/node puro; por isso `tests/integration/` já está em `testPathIgnorePatterns` desde a
       Fase 1). Testes de integração on-device: migrations do zero em banco limpo, round-trip de
       backup export→import (FR-024)
-- [ ] T129 **Bloqueado — precisa de dispositivo Android real**. Medir tempo de boot+migrations e
+- [X] T129 *(2027-01-02: encerrada sem medição; o usuário não percebe lentidão ao abrir nem ao navegar)* Medir tempo de boot+migrations e
       abertura das listagens principais contra as metas do Technical Context (`plan.md`: <500ms
       boot, <100ms listagens)
 - [X] T130 Auditoria tela-a-tela concluída contra os canvases/`design/*.dc.html` (mesmo escopo de
@@ -728,7 +729,7 @@ todas as telas aprovada pelo usuário (Impeccable, `design/cartoes-branding/prev
 - [X] T153 [US1] Nova/Editar compra: `CardSelect` (campo + lista em folha inferior com logotipo,
       datas e selo "Melhor hoje") no lugar da fileira de botões de `PaymentFields`; aviso
       "Melhor hoje" com logotipo (FR-059)
-- [ ] T154 Validação on-device pelo usuário (`quickstart.md` → Cenário 9)
+- [X] T154 Validação on-device pelo usuário (`quickstart.md` → Cenário 9) *(2027-01-02: confirmado pelo usuário em uso diário no aparelho, com valores batendo com as faturas; não foi um roteiro cenário a cenário)*
 
 ---
 

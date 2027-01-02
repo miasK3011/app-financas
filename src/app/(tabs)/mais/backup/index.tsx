@@ -6,6 +6,8 @@ import { Button, Text, YStack } from 'tamagui';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import {
   exportBackupToFile,
   pickBackupFileUri,
@@ -50,7 +52,7 @@ export default function BackupScreen() {
 
   return (
     <Screen>
-      <YStack alignItems="center" flexDirection="row" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -63,9 +65,9 @@ export default function BackupScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Backup
         </Text>
-      </YStack>
+      </HeaderBar>
 
-      <YStack padding={20} gap="$4">
+      <YStack padding={20} paddingTop={HEADER_CONTENT_TOP} gap="$4">
         <YStack
           backgroundColor="$surface"
           borderColor="$border"

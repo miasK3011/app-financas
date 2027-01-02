@@ -9,6 +9,8 @@ import { Button, ScrollView, Text, XStack, YStack } from 'tamagui';
 import { IconAvatar } from '@/components/IconAvatar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import { type Category, deleteCategory, listCategories } from '@/repositories/categoriesRepository';
 
@@ -52,7 +54,7 @@ export default function CategoriasScreen() {
 
   return (
     <Screen>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -65,10 +67,14 @@ export default function CategoriasScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Categorias
         </Text>
-      </XStack>
+      </HeaderBar>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: FAB_SCROLL_PADDING,
+        }}
       >
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />

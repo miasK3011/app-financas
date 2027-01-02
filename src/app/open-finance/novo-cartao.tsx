@@ -4,6 +4,7 @@ import { ScrollView } from 'tamagui';
 
 import { CardForm } from '@/components/CardForm';
 import { Screen } from '@/components/Screen';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { createCard } from '@/repositories/cardsRepository';
 
@@ -18,7 +19,7 @@ export default function NovoCartaoDoBancoScreen() {
       <ScreenHeader title="Novo cartão" />
       <ScrollView
         flex={1}
-        contentContainerStyle={{ padding: 20, gap: 16 }}
+        contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
         <CardForm

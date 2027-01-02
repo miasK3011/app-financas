@@ -9,6 +9,8 @@ import { DonutChart } from '@/components/DonutChart';
 import { Money } from '@/components/Money';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { amountOf } from '@/domain/statistics/amountOf';
 import {
@@ -87,7 +89,7 @@ export default function EstatisticasScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -100,9 +102,9 @@ export default function EstatisticasScreen() {
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Estatísticas
         </Text>
-      </XStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 22 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, gap: 22 }}>
         <SegmentedControl
           options={(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => ({
             value: kind,

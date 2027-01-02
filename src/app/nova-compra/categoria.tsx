@@ -4,10 +4,12 @@ import { Shapes } from 'lucide-react-native';
 import type { ComponentType } from 'react';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { ScrollView, Text, XStack, YStack } from 'tamagui';
+import { ScrollView, Text, XStack } from 'tamagui';
 
 import { IconAvatar } from '@/components/IconAvatar';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { type Category, listCategories } from '@/repositories/categoriesRepository';
 
 type IconProps = { size?: number; color?: string };
@@ -52,13 +54,13 @@ export default function NovaCompraCategoriaScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <YStack padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Text fontFamily="$heading" fontSize={18} fontWeight="600" color="$text">
           Escolha uma categoria
         </Text>
-      </YStack>
+      </HeaderBar>
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP }}>
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} />
         ) : (

@@ -10,6 +10,8 @@ import { FAB_SCROLL_PADDING } from '@/components/fabLayout';
 import { Money } from '@/components/Money';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TransactionAvatar } from '@/components/TransactionAvatar';
 import { shouldShowResponsibilitySummary } from '@/domain/expenseSplitting/shouldShowResponsibilitySummary';
@@ -77,7 +79,7 @@ export default function FaturaDetalheScreen() {
 
   return (
     <Screen>
-      <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+      <HeaderBar>
         <Button
           onPress={() => router.back()}
           circular
@@ -104,10 +106,15 @@ export default function FaturaDetalheScreen() {
             {MONTH_NAMES[invoice.referenciaMes - 1]} {invoice.referenciaAno}
           </Text>
         </YStack>
-      </XStack>
+      </HeaderBar>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SCROLL_PADDING, gap: 22 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: FAB_SCROLL_PADDING,
+          gap: 22,
+        }}
       >
         {/* FR-059: total da fatura na cor do cartão. */}
         <CardPlate cor={card?.cor} padding={22} gap={8}>

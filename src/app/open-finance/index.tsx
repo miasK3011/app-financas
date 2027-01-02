@@ -9,6 +9,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { IconAvatar } from '@/components/IconAvatar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SecondaryButton } from '@/components/SecondaryButton';
 import { TextLink } from '@/components/TextLink';
@@ -35,7 +36,9 @@ const REQUIREMENTS = [
 
 function Intro({ onStart }: { onStart: () => void }) {
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, flexGrow: 1 }}>
+    <ScrollView
+      contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, flexGrow: 1 }}
+    >
       <Text fontFamily="$heading" fontSize={24} lineHeight={30} fontWeight="600" color="$text">
         Suas compras do cartão, direto do banco
       </Text>
@@ -227,7 +230,9 @@ function Connected({
 
   return (
     <>
-      <ScrollView contentContainerStyle={{ padding: 20, flexGrow: 1 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingTop: HEADER_CONTENT_TOP, flexGrow: 1 }}
+      >
         {serverError && (
           <YStack marginBottom={20}>
             <Text fontSize={15} fontWeight="600" color="$text" marginBottom={10}>

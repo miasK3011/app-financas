@@ -16,6 +16,8 @@ import { IconAvatar } from '@/components/IconAvatar';
 import { Money } from '@/components/Money';
 import { MoneyInput } from '@/components/MoneyInput';
 import { Screen } from '@/components/Screen';
+import { HeaderBar } from '@/components/ScreenHeader';
+import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import { PaymentFields } from '@/components/PaymentFields';
 import { TagInput } from '@/components/TagInput';
 import { requiresMotivoResponsavelFields } from '@/domain/expenseSplitting/requiresMotivoResponsavelFields';
@@ -232,7 +234,7 @@ export default function NovaCompraScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <XStack alignItems="center" justifyContent="space-between" padding={20} paddingBottom={0}>
+      <HeaderBar justifyContent="space-between">
         <XStack alignItems="center" gap="$3">
           <Button
             onPress={() => router.back()}
@@ -257,10 +259,15 @@ export default function NovaCompraScreen() {
         >
           Salvar
         </Button>
-      </XStack>
+      </HeaderBar>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 20 + keyboardHeight, gap: 18 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: HEADER_CONTENT_TOP,
+          paddingBottom: 20 + keyboardHeight,
+          gap: 18,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <FormCard title="Detalhes">

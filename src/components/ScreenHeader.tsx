@@ -1,12 +1,28 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
+import type { ComponentProps } from 'react';
 import { Button, Text, XStack } from 'tamagui';
+
+import { HEADER_PADDING_VERTICAL } from '@/components/headerLayout';
+
+/** Faixa do cabeçalho fixo: toda tela com cabeçalho usa esta, para o espaçamento ser um só. */
+export function HeaderBar(props: ComponentProps<typeof XStack>) {
+  return (
+    <XStack
+      alignItems="center"
+      gap="$3"
+      paddingHorizontal={20}
+      paddingVertical={HEADER_PADDING_VERTICAL}
+      {...props}
+    />
+  );
+}
 
 /** Voltar circular + título em Lora; `aside` é um texto curto à direita ("1 de 3"). */
 export function ScreenHeader({ title, aside }: { title: string; aside?: string }) {
   const router = useRouter();
   return (
-    <XStack alignItems="center" gap="$3" padding={20} paddingBottom={0}>
+    <HeaderBar>
       <Button
         onPress={() => router.back()}
         circular
@@ -25,6 +41,6 @@ export function ScreenHeader({ title, aside }: { title: string; aside?: string }
           {aside}
         </Text>
       )}
-    </XStack>
+    </HeaderBar>
   );
 }
