@@ -13,15 +13,15 @@ import { colors } from '@/theme/colors';
 
 export default function BackupConfirmarScreen() {
   const router = useRouter();
-  const { uri } = useLocalSearchParams<{ uri: string }>();
+  const { arquivo } = useLocalSearchParams<{ arquivo: string }>();
   const [file, setFile] = useState<BackupFile>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
-    if (!uri) return;
-    readAndValidateBackupFile(uri).then((result) => {
+    if (!arquivo) return;
+    readAndValidateBackupFile(arquivo).then((result) => {
       if (result.valid) {
         setFile(result.file);
       } else {
@@ -29,7 +29,7 @@ export default function BackupConfirmarScreen() {
       }
       setLoading(false);
     });
-  }, [uri]);
+  }, [arquivo]);
 
   const handleConfirm = () => {
     if (!file) return;

@@ -10,7 +10,7 @@ import { HeaderBar } from '@/components/ScreenHeader';
 import { HEADER_CONTENT_TOP } from '@/components/headerLayout';
 import {
   exportBackupToFile,
-  pickBackupFileUri,
+  pickBackupFile,
   readAndValidateBackupFile,
 } from '@/repositories/backupRepository';
 
@@ -33,17 +33,18 @@ export default function BackupScreen() {
   const handleImport = async () => {
     setImporting(true);
     try {
-      const uri = await pickBackupFileUri();
-      if (!uri) return; // usuário cancelou
+      const arquivo = await pickBackupFile();
+      if (!arquivo) return; // usuário cancelou
 
-      const result = await readAndValidateBackupFile(uri);
+      const result = await readAndValidateBackupFile(arquivo);
       if (!result.valid) {
         Alert.alert('Arquivo de backup inválido', result.reason);
         return;
       }
 
-      router.push({ pathname: '/mais/backup/confirmar-restauracao', params: { uri } });
+      router.push({ pathname: '/mais/backup/confirmar-restauracao', params: { arquivo } });
     } catch (error) {
+      console.error('[backup] falha ao escolher o arquivo', error);
       Alert.alert('Não foi possível importar', (error as Error).message);
     } finally {
       setImporting(false);
